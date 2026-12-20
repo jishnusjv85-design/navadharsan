@@ -123,16 +123,17 @@ export function LegacyView({ onNavigate, onRequestBooking }: LegacyViewProps) {
 
       {/* Leader */}
       <section className="max-w-[1440px] mx-auto px-5 sm:px-8 py-24 lg:py-36">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-stretch">
           <div className="lg:col-span-6">
             <ParallaxImage
-              src={TROUPE_INFO.leaderPortrait}
-              alt="Manoj Navadarshan conducting the full Cochin Navadarshan ganamela"
-              className="aspect-[5/4] rounded-2xl"
+              src={TROUPE_INFO.founderPortrait}
+              alt={`${TROUPE_INFO.leader}, founder and music director`}
+              className="aspect-[867/805] rounded-2xl"
+              amount={5}
               fallbackTitle={TROUPE_INFO.leader}
             />
           </div>
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 flex flex-col justify-center">
             <Reveal>
               <p className="eyebrow mb-6">Leadership &amp; direction</p>
             </Reveal>

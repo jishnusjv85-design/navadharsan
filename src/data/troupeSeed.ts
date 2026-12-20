@@ -35,6 +35,8 @@ export const TROUPE_INFO = {
   // Authentic original images from Cochin Navadarshan's official YouTube channel
   heroImage: '/src/assets/images/real_yt_5GoyUpYAbi8.jpg',
   leaderPortrait: '/src/assets/images/real_yt_2SqLncnj45Y.jpg',
+  // Studio portrait of the founder, supplied by the troupe
+  founderPortrait: '/src/assets/images/manoj_navadarshan.jpg',
   brandEmblem: '/src/assets/images/real_channel_avatar.jpg',
 };
 
@@ -484,7 +486,7 @@ export const INITIAL_MEMBERS: MemberRecord[] = [
     yearsActive: 'Since 2009',
     bio: 'Music director in the Malayalam and Tamil film industries who founded and leads Cochin Navadharsan. Coordinates live orchestra arrangements, celebrity mega shows, and festival curation across Kochi and Kerala.',
     notableShow: 'Annual Ernakulam Mega Ganamela & Celebrity Stage Series',
-    photoUrl: '/src/assets/images/real_yt_2SqLncnj45Y.jpg',
+    photoUrl: '/src/assets/images/manoj_navadarshan.jpg',
     isLead: true,
     isBundled: true,
   },

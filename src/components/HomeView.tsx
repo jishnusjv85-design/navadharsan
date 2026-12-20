@@ -294,12 +294,13 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
           </div>
         </div>
 
-        <div className="mt-20 lg:mt-32 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
+        <div className="mt-20 lg:mt-32 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           <div className="lg:col-span-5">
             <ParallaxImage
-              src={TROUPE_INFO.leaderPortrait}
-              alt="Full Cochin Navadarshan orchestra on stage"
-              className="aspect-[4/5] rounded-2xl"
+              src={TROUPE_INFO.founderPortrait}
+              alt={`${TROUPE_INFO.leader}, founder and music director`}
+              className="aspect-[867/805] rounded-2xl"
+              amount={5}
               fallbackTitle={TROUPE_INFO.leader}
             />
             <Reveal className="mt-5 flex items-center justify-between text-sm">
@@ -308,7 +309,7 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
             </Reveal>
           </div>
 
-          <div className="lg:col-span-6 lg:col-start-7">
+          <div className="lg:col-span-6 lg:col-start-7 flex flex-col justify-between gap-12">
             <Reveal stagger={0.1} className="grid grid-cols-2 gap-x-8 gap-y-14">
               {[
                 { node: <Counter from={1990} to={2009} />, label: 'Founded in Vennala, Kochi' },
@@ -324,7 +325,7 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
                 </div>
               ))}
             </Reveal>
-            <Reveal delay={0.2} className="mt-14">
+            <Reveal delay={0.2}>
               <button type="button" onClick={() => onNavigate('legacy')} className="group inline-flex items-center gap-4 cursor-pointer">
                 <span className="w-14 h-14 rounded-full border border-cream/20 flex items-center justify-center group-hover:bg-gold group-hover:border-gold group-hover:text-ink transition-all duration-500">
                   <ArrowRight className="w-5 h-5 transition-transform duration-500 group-hover:-rotate-45" />
