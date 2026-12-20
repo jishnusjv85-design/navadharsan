@@ -279,23 +279,11 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
 
       {/* ================= MANIFESTO ================= */}
       <section className="max-w-[1440px] mx-auto px-5 sm:px-8 py-24 lg:py-40">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          <div className="lg:col-span-3">
-            <Reveal>
-              <p className="eyebrow">(01) The troupe</p>
-            </Reveal>
-          </div>
-          <div className="lg:col-span-9">
-            <ScrubText className="font-display font-semibold tracking-[-0.025em] leading-[1.12] text-cream text-[clamp(1.9rem,4.2vw,4rem)]">
-              Since 2009, music director Manoj Navadarshan and a close circle of Kochi stage musicians have
-              brought cinema-grade live orchestration to Kerala's festival nights — honouring every original
-              film score, note for note, in front of crowds of thousands.
-            </ScrubText>
-          </div>
-        </div>
-
-        <div className="mt-20 lg:mt-32 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           <div className="lg:col-span-5">
+            <Reveal>
+              <p className="eyebrow mb-8">(01) The troupe</p>
+            </Reveal>
             <ParallaxImage
               src={TROUPE_INFO.founderPortrait}
               alt={`${TROUPE_INFO.leader}, founder and music director`}
@@ -309,23 +297,13 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
             </Reveal>
           </div>
 
-          <div className="lg:col-span-6 lg:col-start-7 flex flex-col justify-between gap-12">
-            <Reveal stagger={0.1} className="grid grid-cols-2 gap-x-8 gap-y-14">
-              {[
-                { node: <Counter from={1990} to={2009} />, label: 'Founded in Vennala, Kochi' },
-                { node: <Counter to={15} suffix="+" />, label: 'Years of live festival seasons' },
-                { node: <Counter to={16} />, label: 'Musicians on a full ganamela stage' },
-                { node: <Counter to={4} />, label: 'Signature performance formats' },
-              ].map((s) => (
-                <div key={s.label} data-reveal-item className="border-t border-cream/15 pt-6">
-                  <p className="font-display font-bold tracking-[-0.04em] text-[clamp(3rem,6vw,5.5rem)] leading-none text-cream">
-                    {s.node}
-                  </p>
-                  <p className="mt-3 text-sm text-mute max-w-[16rem]">{s.label}</p>
-                </div>
-              ))}
-            </Reveal>
-            <Reveal delay={0.2}>
+          <div className="lg:col-span-7">
+            <ScrubText className="font-display font-semibold tracking-[-0.025em] leading-[1.14] text-cream text-[clamp(1.8rem,3.3vw,3.4rem)]">
+              Since 2009, music director Manoj Navadarshan and a close circle of Kochi stage musicians have
+              brought cinema-grade live orchestration to Kerala's festival nights — honouring every original
+              film score, note for note, in front of crowds of thousands.
+            </ScrubText>
+            <Reveal delay={0.2} className="mt-12">
               <button type="button" onClick={() => onNavigate('legacy')} className="group inline-flex items-center gap-4 cursor-pointer">
                 <span className="w-14 h-14 rounded-full border border-cream/20 flex items-center justify-center group-hover:bg-gold group-hover:border-gold group-hover:text-ink transition-all duration-500">
                   <ArrowRight className="w-5 h-5 transition-transform duration-500 group-hover:-rotate-45" />
@@ -335,6 +313,22 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
             </Reveal>
           </div>
         </div>
+
+        <Reveal stagger={0.1} className="mt-20 lg:mt-32 grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-14">
+          {[
+            { node: <Counter from={1990} to={2009} />, label: 'Founded in Vennala, Kochi' },
+            { node: <Counter to={15} suffix="+" />, label: 'Years of live festival seasons' },
+            { node: <Counter to={16} />, label: 'Musicians on a full ganamela stage' },
+            { node: <Counter to={4} />, label: 'Signature performance formats' },
+          ].map((s) => (
+            <div key={s.label} data-reveal-item className="border-t border-cream/15 pt-6">
+              <p className="font-display font-bold tracking-[-0.04em] text-[clamp(3rem,6vw,5.5rem)] leading-none text-cream">
+                {s.node}
+              </p>
+              <p className="mt-3 text-sm text-mute max-w-[16rem]">{s.label}</p>
+            </div>
+          ))}
+        </Reveal>
       </section>
 
       {/* ================= FORMATS (horizontal pin) ================= */}
