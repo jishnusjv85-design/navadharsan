@@ -33,8 +33,7 @@ export const TROUPE_INFO = {
     facebook: 'https://www.facebook.com/cochinnavadarshan/',
   },
   // Authentic original images from Cochin Navadarshan's official YouTube channel
-  // New Year Mega Show poster supplied by the troupe
-  heroImage: '/src/assets/images/mega_show_poster.jpg',
+  heroImage: '/src/assets/images/real_yt_5GoyUpYAbi8.jpg',
   leaderPortrait: '/src/assets/images/real_yt_2SqLncnj45Y.jpg',
   // Studio portrait of the founder, supplied by the troupe
   founderPortrait: '/src/assets/images/manoj_navadarshan.jpg',

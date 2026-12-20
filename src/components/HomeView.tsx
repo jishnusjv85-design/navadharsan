@@ -52,9 +52,8 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
     () => {
       if (!introDone || prefersReducedMotion()) return;
       const tl = gsap.timeline();
-      tl.from('[data-hero-media]', { clipPath: 'inset(100% 0% 0% 0% round 16px)', duration: 1.6, ease: 'expo.inOut' }, 0)
-        .from('[data-hero-media] img', { scale: 1.3, duration: 2.4, ease: 'expo.out' }, 0.2)
-        .from('[data-hero-parallax]', { autoAlpha: 0, duration: 2 }, 0)
+      tl.from('[data-hero-media]', { scale: 1.35, duration: 2.6, ease: 'expo.out' }, 0)
+        .from('[data-hero-ml]', { yPercent: 40, autoAlpha: 0, duration: 2, ease: 'expo.out' }, 0.2)
         .from('[data-hero-fade]', { y: 30, autoAlpha: 0, duration: 1.2, stagger: 0.08 }, 0.7);
     },
     { scope: root, dependencies: [introDone] },
@@ -75,6 +74,11 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
       gsap.to('[data-hero-parallax]', {
         yPercent: 22,
         scale: 1.08,
+        ease: 'none',
+        scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true },
+      });
+      gsap.to('[data-hero-ml]', {
+        xPercent: -25,
         ease: 'none',
         scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true },
       });
@@ -179,44 +183,52 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
   return (
     <div ref={root} className="bg-ink">
       {/* ================= HERO ================= */}
-      <section data-hero className="relative min-h-[100svh] overflow-hidden">
-        {/* Ambient layer: the same poster, blurred into a glow behind everything */}
-        <div data-hero-parallax className="absolute inset-0" aria-hidden="true">
-          <SafeImage
-            src={TROUPE_INFO.heroImage}
-            alt=""
-            className="w-full h-full object-cover scale-125 blur-2xl opacity-45 saturate-150"
-          />
+      <section data-hero className="relative h-[100svh] min-h-[680px] overflow-hidden">
+        <div data-hero-parallax className="absolute inset-0">
+          <div data-hero-media className="absolute inset-0">
+            <SafeImage
+              src={TROUPE_INFO.heroImage}
+              alt="Cochin Navadharsan live ganamela orchestra on stage"
+              className="w-full h-full object-cover"
+              fallbackTitle="Cochin Navadharsan"
+            />
+          </div>
         </div>
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(10,9,8,0.75),rgba(10,9,8,0.45)_40%,var(--color-ink))]" aria-hidden="true" />
-        <StageLights intensity={0.5} />
+        <div className="absolute inset-0 bg-gradient-to-b from-ink/80 via-ink/35 to-ink" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(10,9,8,0.85)_100%)]" aria-hidden="true" />
+        <StageLights />
 
-        <div
-          data-hero-content
-          className="relative min-h-[100svh] max-w-[1440px] mx-auto px-5 sm:px-8 pt-28 pb-14 lg:pb-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center content-center"
+        <p
+          data-hero-ml
+          aria-hidden="true"
+          className="absolute top-[16%] left-[4%] font-ml font-extrabold whitespace-nowrap leading-none text-outline text-[clamp(5rem,17vw,17rem)] select-none"
         >
-          <div className="lg:col-span-5 order-2 lg:order-1">
-            <div data-hero-fade className="flex items-center gap-3 mb-6 font-mono text-[11px] uppercase tracking-[0.2em] text-cream/70">
-              <span className="w-2 h-2 rounded-full bg-ember animate-[pulse-dot_1.6s_ease-in-out_infinite]" />
-              Live from Kochi, Kerala · Since {TROUPE_INFO.established}
-            </div>
+          നവദർശൻ
+        </p>
 
-            <SplitHeading
-              as="h1"
-              by="chars"
-              trigger="immediate"
-              play={introDone}
-              delay={0.15}
-              className="font-display font-extrabold uppercase tracking-[-0.045em] leading-[0.84] text-cream text-[clamp(2.5rem,12.4vw,14rem)] lg:text-[5.5vw] 2xl:text-[5.2rem]"
-            >
-              Cochin Navadharsan
-            </SplitHeading>
+        <div data-hero-content className="relative h-full max-w-[1440px] mx-auto px-5 sm:px-8 flex flex-col justify-end pb-10 sm:pb-14">
+          <div data-hero-fade className="flex items-center gap-3 mb-6 font-mono text-[11px] uppercase tracking-[0.2em] text-cream/70">
+            <span className="w-2 h-2 rounded-full bg-ember animate-[pulse-dot_1.6s_ease-in-out_infinite]" />
+            Live from Kochi, Kerala · Since {TROUPE_INFO.established}
+          </div>
 
-            <p data-hero-fade className="mt-8 font-serif italic text-[clamp(1.25rem,1.9vw,1.75rem)] leading-snug text-cream/85 max-w-md">
-              Ganamela, orchestra &amp; fusion that turns temple grounds, church courtyards and wedding
-              halls into <span className="text-gold">concert stages.</span>
+          <SplitHeading
+            as="h1"
+            by="chars"
+            trigger="immediate"
+            play={introDone}
+            delay={0.15}
+            className="font-display font-extrabold uppercase tracking-[-0.045em] leading-[0.82] text-cream text-[clamp(2.5rem,12.4vw,14rem)]"
+          >
+            Cochin Navadharsan
+          </SplitHeading>
+
+          <div className="mt-8 sm:mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <p data-hero-fade className="lg:col-span-5 font-serif italic text-[clamp(1.3rem,2.2vw,1.9rem)] leading-snug text-cream/85">
+              Ganamela, orchestra &amp; fusion that turns temple grounds, church courtyards and
+              wedding halls into <span className="text-gold">concert stages.</span>
             </p>
-            <div data-hero-fade className="mt-9 flex flex-wrap gap-3">
+            <div data-hero-fade className="lg:col-span-4 lg:col-start-7 flex flex-wrap gap-3">
               <Magnetic>
                 <button type="button" onClick={onRequestBooking} className="btn btn-primary">
                   Book the troupe <ArrowRight className="w-4 h-4" />
@@ -228,34 +240,16 @@ export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooki
                 </button>
               </Magnetic>
             </div>
-          </div>
-
-          {/* The poster itself, shown whole so its own artwork and text stay legible */}
-          <div className="lg:col-span-7 order-1 lg:order-2">
-            <div data-hero-poster className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -inset-6 rounded-[2rem] bg-gradient-to-tr from-gold/30 via-rose/20 to-violet/30 blur-3xl"
-              />
-              <div
-                data-hero-media
-                className="relative aspect-[2/1] rounded-2xl overflow-hidden ring-1 ring-cream/15 shadow-2xl shadow-black/60"
-              >
-                <SafeImage
-                  src={TROUPE_INFO.heroImage}
-                  alt="Cochin Navadarshan New Year Mega Show — programme bookings open"
-                  className="w-full h-full object-cover"
-                  fallbackTitle="Cochin Navadharsan"
-                />
-              </div>
-              <div data-hero-fade className="mt-4 flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.18em] text-mute">
-                <span className="inline-flex items-center gap-3">
-                  <Equalizer bars={5} /> New Year Mega Show
-                </span>
-                <span className="text-cream/70">Bookings open</span>
-              </div>
+            <div data-hero-fade className="hidden lg:flex lg:col-span-2 lg:col-start-11 flex-col items-end gap-3 text-right">
+              <Equalizer bars={7} className="h-6" />
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mute leading-relaxed">
+                Now on stage
+                <br />
+                <span className="text-cream">Pramadavanam Veendum</span>
+              </p>
             </div>
           </div>
+
         </div>
       </section>
 
