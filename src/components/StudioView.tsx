@@ -108,7 +108,7 @@ export function StudioView({
 
   if (!authReady) {
     return (
-      <div className="max-w-[1200px] mx-auto px-6 py-24 text-center text-sm text-[#6B675E]">
+      <div className="py-24 text-center font-mono text-xs uppercase tracking-[0.18em] text-mute">
         Checking session…
       </div>
     );
@@ -116,21 +116,27 @@ export function StudioView({
 
   if (!user) {
     return (
-      <div className="max-w-[1200px] mx-auto px-6 py-20">
-        <div className="max-w-lg mx-auto bg-white border border-[#E5E1D8] p-10 text-center">
-          <p className="text-xs font-semibold tracking-wide text-[#A67C2E] mb-3">
-            Troupe Studio
-          </p>
-          <h1 className="font-display text-3xl font-semibold text-[#141311]">
-            Sign in to manage bookings &amp; rehearsals
-          </h1>
-          <p className="text-sm text-[#525049] leading-relaxed mt-3">
-            Administrators manage event bookings, rehearsal schedules, song catalog,
-            gallery photos, and member profiles. Clients can also sign in to check
-            their own submitted inquiries.
+      <div className="relative max-w-xl mx-auto rounded-3xl border border-cream/12 bg-ink-2/80 backdrop-blur-xl p-8 sm:p-12 text-center overflow-hidden shadow-2xl shadow-black/60">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-gold/15 blur-3xl"
+        />
+        <div className="relative">
+          <img
+            src={TROUPE_INFO.brandEmblem}
+            alt=""
+            className="mx-auto w-16 h-16 rounded-full ring-1 ring-gold/40 object-cover"
+          />
+          <h2 className="mt-7 font-display text-3xl sm:text-4xl font-bold tracking-tight text-cream">
+            Sign in to the studio
+          </h2>
+          <p className="text-sm text-cream/65 leading-relaxed mt-4">
+            Administrators manage event bookings, rehearsal schedules, the song catalog, gallery
+            photos and member profiles. Clients can also sign in to check their own submitted
+            inquiries.
           </p>
           {authError && (
-            <div className="mt-5 p-3 border border-[#8C2D2D]/40 bg-[#8C2D2D]/5 text-xs text-[#8C2D2D]">
+            <div role="alert" className="mt-6 p-4 rounded-xl border border-rose/40 bg-rose/10 text-xs text-[#ff9fbf]">
               {authError}
             </div>
           )}
@@ -138,7 +144,7 @@ export function StudioView({
             type="button"
             disabled={signingIn}
             onClick={() => void login()}
-            className="mt-7 w-full py-3 px-5 text-sm font-semibold bg-[#141311] text-[#FAF9F6] hover:bg-[#2C2A26] transition-colors cursor-pointer"
+            className="btn btn-primary mt-8 w-full justify-center disabled:opacity-60"
           >
             {signingIn ? 'Opening Google Sign-In…' : 'Continue with Google'}
           </button>
@@ -163,7 +169,8 @@ export function StudioView({
   const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-10 lg:py-14">
+    // The admin console keeps its light, data-dense surface for long working sessions
+    <div className="studio-surface rounded-3xl overflow-hidden ring-1 ring-cream/10 shadow-2xl shadow-black/60 px-6 py-10 lg:px-10 lg:py-14">
       <div className="flex flex-col lg:flex-row gap-8">
         {/* Sidebar */}
         <aside className="lg:w-60 shrink-0 space-y-6">

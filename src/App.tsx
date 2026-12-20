@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Cursor } from './components/fx/Cursor';
 import { Preloader } from './components/fx/Preloader';
+import { StageLights } from './components/fx/StageLights';
 import { GalleryView } from './components/GalleryView';
 import { HomeView } from './components/HomeView';
 import { LegacyView } from './components/LegacyView';
@@ -19,6 +20,7 @@ import {
   ScrollTrigger,
   startSmoothScroll,
 } from './lib/motion';
+import { frame } from './lib/media';
 import { fetchPublicGallery, fetchPublicMembers, fetchPublicSongs } from './lib/troupeService';
 import type { GalleryPhotoRecord, MemberRecord, SongRecord } from './types/troupe';
 
@@ -219,17 +221,44 @@ function AppContent() {
           <BookEventView prefillNotes={bookingPrefill} onClearPrefill={() => setBookingPrefill('')} />
         )}
         {activeTab === 'studio' && (
-          <div className="studio-surface pt-[72px] min-h-screen">
-            <Suspense fallback={<div className="min-h-[60vh]" />}>
-              <StudioView
-                songs={songs}
-                gallery={gallery}
-                members={members}
-                cloudHasSongs={cloudHasSongs}
-                onRefreshPublic={loadPublicShowcase}
+          <section className="relative overflow-hidden pt-32 pb-24 lg:pt-40 lg:pb-32 min-h-screen">
+            {/* Backstage backdrop: a dimmed, blurred stage frame with the site's spotlights */}
+            <div className="absolute inset-0" aria-hidden="true">
+              <img
+                src={frame('IpfW-liIrXo')}
+                alt=""
+                className="w-full h-full object-cover scale-105 blur-[3px] opacity-60"
               />
-            </Suspense>
-          </div>
+              <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(10,9,8,0.45),rgba(10,9,8,0.7)_50%,var(--color-ink))]" />
+            </div>
+            <StageLights intensity={0.7} />
+
+            <div className="relative max-w-[1240px] mx-auto px-5 sm:px-8">
+              <div className="mb-10 lg:mb-14 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <p className="eyebrow mb-5">Troupe Studio · Backstage</p>
+                  <h1 className="font-display font-extrabold tracking-[-0.04em] leading-[0.9] text-cream text-[clamp(2.8rem,7vw,6rem)]">
+                    Behind the curtain<span className="text-gold">.</span>
+                  </h1>
+                </div>
+                <p className="max-w-sm text-sm text-cream/65 leading-relaxed">
+                  Bookings, rehearsals, the song catalog, gallery and artist profiles, all managed in one place.
+                </p>
+              </div>
+
+              <div>
+                <Suspense fallback={<div className="min-h-[50vh]" />}>
+                  <StudioView
+                    songs={songs}
+                    gallery={gallery}
+                    members={members}
+                    cloudHasSongs={cloudHasSongs}
+                    onRefreshPublic={loadPublicShowcase}
+                  />
+                </Suspense>
+              </div>
+            </div>
+          </section>
         )}
       </main>
 
