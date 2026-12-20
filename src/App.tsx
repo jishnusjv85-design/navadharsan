@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Cursor } from './components/fx/Cursor';
 import { Preloader } from './components/fx/Preloader';
+import { SoundToggle } from './components/fx/SoundToggle';
 import { StageLights } from './components/fx/StageLights';
 import { GalleryView } from './components/GalleryView';
 import { HomeView } from './components/HomeView';
@@ -184,6 +185,7 @@ function AppContent() {
     <div className="grain min-h-screen flex flex-col bg-ink text-cream">
       <Preloader heroSrc={TROUPE_INFO.heroImage} onDone={() => setIntroDone(true)} />
       <Cursor />
+      <SoundToggle src={TROUPE_INFO.backgroundMusic} />
       <TopBar activeTab={activeTab} onNavigate={navigate} />
 
       {/* Page-transition curtain */}

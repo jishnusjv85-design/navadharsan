@@ -37,6 +37,8 @@ export const TROUPE_INFO = {
   leaderPortrait: '/src/assets/images/real_yt_2SqLncnj45Y.jpg',
   // Studio portrait of the founder, supplied by the troupe
   founderPortrait: '/src/assets/images/manoj_navadarshan.jpg',
+  // Site theme music: replace this file to change the track (see src/assets/audio/README.md)
+  backgroundMusic: '/src/assets/audio/theme.mp3',
   brandEmblem: '/src/assets/images/real_channel_avatar.jpg',
 };
 
