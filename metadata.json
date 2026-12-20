@@ -1,0 +1,6 @@
+{
+  "name": "Cochin Navadharsan",
+  "description": "Official web platform for Cochin Navadharsan (Navadarshan) Ganamela Troupe, Orchestra & Fusion Band in Kochi — event bookings, rehearsal scheduling, song catalog, photo gallery, and member directory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

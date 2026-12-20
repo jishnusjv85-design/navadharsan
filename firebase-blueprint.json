@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Marker document granting troupe management administrator access.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Verified Google account email."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Admin display name."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin role was granted."
+        }
+      },
+      "required": ["email", "grantedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "An event booking inquiry or confirmed stage show for Cochin Navadharsan.",
+      "type": "object",
+      "properties": {
+        "eventName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "clientEmail": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "clientPhone": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "eventType": {
+          "type": "string",
+          "enum": ["temple_festival", "church_feast", "wedding", "corporate", "mega_show", "private_event"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["ganamela", "fusion_band", "celebrity_mega_show", "kerala_arts", "wedding_orchestra"]
+        },
+        "eventDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "eventTime": { "type": "string", "maxLength": 40 },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "expectedAudience": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["inquiry", "confirmed", "completed", "cancelled"]
+        },
+        "budgetEstimate": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 1200 },
+        "adminNotes": { "type": "string", "maxLength": 1200 },
+        "ownerId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "eventName",
+        "clientName",
+        "clientEmail",
+        "clientPhone",
+        "eventType",
+        "format",
+        "eventDate",
+        "eventTime",
+        "venue",
+        "city",
+        "expectedAudience",
+        "status",
+        "notes",
+        "adminNotes",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Rehearsal": {
+      "title": "Rehearsal",
+      "description": "A scheduled troupe rehearsal session at Vennala or Maradu studio.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "focus": {
+          "type": "string",
+          "enum": ["full_orchestra", "vocals", "fusion_arrangement", "sound_check", "folk_medley"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "in_progress", "completed", "cancelled"]
+        },
+        "bookingRef": { "type": "string", "maxLength": 128 },
+        "songIds": { "type": "array" },
+        "assignedMembers": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "date",
+        "startTime",
+        "endTime",
+        "location",
+        "focus",
+        "status",
+        "bookingRef",
+        "songIds",
+        "assignedMembers",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Song": {
+      "title": "Song",
+      "description": "A song in Cochin Navadharsan's live ganamela and fusion repertoire.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "movieOrAlbum": { "type": "string", "maxLength": 140 },
+        "originalSinger": { "type": "string", "maxLength": 120 },
+        "language": {
+          "type": "string",
+          "enum": ["Malayalam", "Tamil", "Hindi", "Instrumental", "Folk"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Melody", "Fast Beat", "Retro Classic", "Fusion", "Devotional & Folk", "Stage Finale"]
+        },
+        "tempo": { "type": "string", "maxLength": 40 },
+        "musicalKey": { "type": "string", "maxLength": 24 },
+        "duration": { "type": "string", "maxLength": 20 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "movieOrAlbum",
+        "originalSinger",
+        "language",
+        "category",
+        "tempo",
+        "musicalKey",
+        "duration",
+        "youtubeUrl",
+        "notes",
+        "featured",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Curated stage, festival, wedding, or rehearsal photograph in the legacy gallery.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "category": {
+          "type": "string",
+          "enum": ["Ganamela", "Temple Festival", "Fusion", "Wedding", "Rehearsal", "Mega Show"]
+        },
+        "year": { "type": "string", "maxLength": 10 },
+        "location": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "credit": { "type": "string", "maxLength": 120 },
+        "featured": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "caption",
+        "category",
+        "year",
+        "location",
+        "imageUrl",
+        "credit",
+        "featured",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Public directory profile of a musician, vocalist, or stage director (no private PII).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "section": {
+          "type": "string",
+          "enum": ["Leadership", "Vocals", "Keys & Strings", "Percussion", "Fusion & Winds", "Sound & Stage"]
+        },
+        "instruments": { "type": "string", "maxLength": 160 },
+        "yearsActive": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "notableShow": { "type": "string", "maxLength": 200 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "isLead": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "role",
+        "section",
+        "instruments",
+        "yearsActive",
+        "bio",
+        "notableShow",
+        "photoUrl",
+        "isLead",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin marker docs; read-only to self or existing admin."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Event booking inquiries and confirmed performances (contains client PII, isolated to admin or submitter)."
+    },
+    "/rehearsals/{rehearsalId}": {
+      "schema": { "$ref": "#/entities/Rehearsal" },
+      "description": "Internal troupe rehearsal schedules managed by admins."
+    },
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/Song" },
+      "description": "Publicly readable song catalog managed by admins."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Publicly readable legacy photo gallery managed by admins."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Publicly readable member directory (zero PII) managed by admins."
+    }
+  }
+}

@@ -1,0 +1,352 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'jishnusjv85@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isBoundedStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 140));
+    }
+
+    function isSafeUrl(url) {
+      return url is string && url.size() <= 500 && (
+        url.size() == 0 ||
+        url.matches('^https://.*') ||
+        url.matches('^http://.*') ||
+        url.matches('^/src/assets/images/.*')
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidBooking(data) {
+      return data.eventName is string && data.eventName.size() >= 2 && data.eventName.size() <= 140
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120
+        && data.clientEmail is string && data.clientEmail.size() >= 5 && data.clientEmail.size() <= 160
+        && data.clientEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.clientPhone is string && data.clientPhone.size() >= 7 && data.clientPhone.size() <= 30
+        && data.eventType in ['temple_festival', 'church_feast', 'wedding', 'corporate', 'mega_show', 'private_event']
+        && data.format in ['ganamela', 'fusion_band', 'celebrity_mega_show', 'kerala_arts', 'wedding_orchestra']
+        && data.eventDate is string && data.eventDate.size() == 10 && data.eventDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isOptionalBoundedString(data.eventTime, 40)
+        && data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 200
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && (data.expectedAudience is int || data.expectedAudience is float)
+        && data.expectedAudience >= 1 && data.expectedAudience <= 500000
+        && data.status in ['inquiry', 'confirmed', 'completed', 'cancelled']
+        && (!('budgetEstimate' in data) || isOptionalBoundedString(data.budgetEstimate, 60))
+        && isOptionalBoundedString(data.notes, 1200)
+        && isOptionalBoundedString(data.adminNotes, 1200)
+        && data.ownerId is string && data.ownerId.size() >= 2 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasOnlyBookingCreateKeys(data) {
+      return data.keys().hasAll([
+        'eventName', 'clientName', 'clientEmail', 'clientPhone',
+        'eventType', 'format', 'eventDate', 'eventTime',
+        'venue', 'city', 'expectedAudience', 'status',
+        'notes', 'adminNotes', 'ownerId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'eventName', 'clientName', 'clientEmail', 'clientPhone',
+        'eventType', 'format', 'eventDate', 'eventTime',
+        'venue', 'city', 'expectedAudience', 'status',
+        'budgetEstimate', 'notes', 'adminNotes', 'ownerId', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidRehearsal(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isOptionalBoundedString(data.startTime, 20)
+        && isOptionalBoundedString(data.endTime, 20)
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
+        && data.focus in ['full_orchestra', 'vocals', 'fusion_arrangement', 'sound_check', 'folk_medley']
+        && data.status in ['scheduled', 'in_progress', 'completed', 'cancelled']
+        && isOptionalBoundedString(data.bookingRef, 128)
+        && isBoundedStringArray(data.songIds, 15)
+        && isBoundedStringArray(data.assignedMembers, 20)
+        && isOptionalBoundedString(data.notes, 1000)
+        && data.createdBy is string && data.createdBy.size() >= 2 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasOnlyRehearsalCreateKeys(data) {
+      return data.keys().hasAll([
+        'title', 'date', 'startTime', 'endTime', 'location',
+        'focus', 'status', 'bookingRef', 'songIds', 'assignedMembers',
+        'notes', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'date', 'startTime', 'endTime', 'location',
+        'focus', 'status', 'bookingRef', 'songIds', 'assignedMembers',
+        'notes', 'createdBy', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidSong(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isOptionalBoundedString(data.movieOrAlbum, 140)
+        && isOptionalBoundedString(data.originalSinger, 120)
+        && data.language in ['Malayalam', 'Tamil', 'Hindi', 'Instrumental', 'Folk']
+        && data.category in ['Melody', 'Fast Beat', 'Retro Classic', 'Fusion', 'Devotional & Folk', 'Stage Finale']
+        && isOptionalBoundedString(data.tempo, 40)
+        && isOptionalBoundedString(data.musicalKey, 24)
+        && isOptionalBoundedString(data.duration, 20)
+        && isSafeUrl(data.youtubeUrl)
+        && isOptionalBoundedString(data.notes, 500)
+        && data.featured is bool
+        && data.createdBy is string && data.createdBy.size() >= 2 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasOnlySongCreateKeys(data) {
+      return data.keys().hasAll([
+        'title', 'movieOrAlbum', 'originalSinger', 'language', 'category',
+        'tempo', 'musicalKey', 'duration', 'youtubeUrl', 'notes',
+        'featured', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'movieOrAlbum', 'originalSinger', 'language', 'category',
+        'tempo', 'musicalKey', 'duration', 'youtubeUrl', 'notes',
+        'featured', 'createdBy', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidGalleryPhoto(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && isOptionalBoundedString(data.caption, 400)
+        && data.category in ['Ganamela', 'Temple Festival', 'Fusion', 'Wedding', 'Rehearsal', 'Mega Show']
+        && isOptionalBoundedString(data.year, 10)
+        && isOptionalBoundedString(data.location, 120)
+        && isSafeUrl(data.imageUrl)
+        && isOptionalBoundedString(data.credit, 120)
+        && data.featured is bool
+        && data.createdBy is string && data.createdBy.size() >= 2 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasOnlyGalleryCreateKeys(data) {
+      return data.keys().hasAll([
+        'title', 'caption', 'category', 'year', 'location',
+        'imageUrl', 'credit', 'featured', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'caption', 'category', 'year', 'location',
+        'imageUrl', 'credit', 'featured', 'createdBy', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidMember(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.role is string && data.role.size() >= 2 && data.role.size() <= 120
+        && data.section in ['Leadership', 'Vocals', 'Keys & Strings', 'Percussion', 'Fusion & Winds', 'Sound & Stage']
+        && isOptionalBoundedString(data.instruments, 160)
+        && isOptionalBoundedString(data.yearsActive, 40)
+        && isOptionalBoundedString(data.bio, 600)
+        && isOptionalBoundedString(data.notableShow, 200)
+        && isSafeUrl(data.photoUrl)
+        && data.isLead is bool
+        && data.createdBy is string && data.createdBy.size() >= 2 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasOnlyMemberCreateKeys(data) {
+      return data.keys().hasAll([
+        'name', 'role', 'section', 'instruments', 'yearsActive',
+        'bio', 'notableShow', 'photoUrl', 'isLead',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'name', 'role', 'section', 'instruments', 'yearsActive',
+        'bio', 'notableShow', 'photoUrl', 'isLead',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    // --- Collection Rules ---
+
+    // Admins (no client writes allowed; prevents self-assigned role escalation)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Bookings (contains client PII — isolated to admins and the authenticated submitter)
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(bookingId)
+        && hasOnlyBookingCreateKeys(incoming())
+        && isValidBooking(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'inquiry'
+            && incoming().adminNotes == ''
+            && (
+              (isVerified() && incoming().ownerId == request.auth.uid) ||
+              (!isSignedIn() && incoming().ownerId == 'public')
+            )
+          )
+        );
+      allow update: if isValidId(bookingId)
+        && isVerified()
+        && isValidBooking(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'eventName', 'clientName', 'clientEmail', 'clientPhone',
+            'eventType', 'format', 'eventDate', 'eventTime',
+            'venue', 'city', 'expectedAudience', 'status',
+            'budgetEstimate', 'notes', 'adminNotes', 'updatedAt'
+          ])) ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status == 'inquiry'
+            && incoming().status in ['inquiry', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Rehearsals (internal troupe scheduling — strictly admin only)
+    match /rehearsals/{rehearsalId} {
+      allow get: if isValidId(rehearsalId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(rehearsalId)
+        && isAdmin()
+        && hasOnlyRehearsalCreateKeys(incoming())
+        && isValidRehearsal(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(rehearsalId)
+        && isAdmin()
+        && isValidRehearsal(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'startTime', 'endTime', 'location',
+          'focus', 'status', 'bookingRef', 'songIds', 'assignedMembers',
+          'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(rehearsalId) && isAdmin();
+    }
+
+    // Songs (public showcase repertoire — zero PII)
+    match /songs/{songId} {
+      allow get: if isValidId(songId);
+      allow list: if true;
+      allow create: if isValidId(songId)
+        && isAdmin()
+        && hasOnlySongCreateKeys(incoming())
+        && isValidSong(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(songId)
+        && isAdmin()
+        && isValidSong(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'movieOrAlbum', 'originalSinger', 'language', 'category',
+          'tempo', 'musicalKey', 'duration', 'youtubeUrl', 'notes',
+          'featured', 'updatedAt'
+        ]);
+      allow delete: if isValidId(songId) && isAdmin();
+    }
+
+    // Photo Gallery (public showcase — zero PII)
+    match /gallery/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if true;
+      allow create: if isValidId(photoId)
+        && isAdmin()
+        && hasOnlyGalleryCreateKeys(incoming())
+        && isValidGalleryPhoto(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(photoId)
+        && isAdmin()
+        && isValidGalleryPhoto(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'caption', 'category', 'year', 'location',
+          'imageUrl', 'credit', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    // Member Directory (public roster — zero private PII)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create: if isValidId(memberId)
+        && isAdmin()
+        && hasOnlyMemberCreateKeys(incoming())
+        && isValidMember(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isAdmin()
+        && isValidMember(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'section', 'instruments', 'yearsActive',
+          'bio', 'notableShow', 'photoUrl', 'isLead', 'updatedAt'
+        ]);
+      allow delete: if isValidId(memberId) && isAdmin();
+    }
+  }
+}
