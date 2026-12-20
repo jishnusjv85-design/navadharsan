@@ -1,318 +1,561 @@
-import { ArrowRight, ExternalLink, Play } from 'lucide-react';
-import {
-  PERFORMANCE_FORMATS,
-  SOCIAL_HIGHLIGHTS,
-  TROUPE_INFO,
-} from '../data/troupeSeed';
+import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { useRef } from 'react';
+import { PERFORMANCE_FORMATS, SOCIAL_HIGHLIGHTS, TROUPE_INFO } from '../data/troupeSeed';
+import { frame } from '../lib/media';
+import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from '../lib/motion';
 import type { GalleryPhotoRecord, SongRecord } from '../types/troupe';
+import { Counter } from './fx/Counter';
+import { Equalizer } from './fx/Equalizer';
+import { Magnetic } from './fx/Magnetic';
+import { Marquee } from './fx/Marquee';
+import { ParallaxImage } from './fx/ParallaxImage';
+import { Reveal } from './fx/Reveal';
+import { RotatingBadge } from './fx/RotatingBadge';
+import { ScrubText } from './fx/ScrubText';
+import { SplitHeading } from './fx/SplitHeading';
+import { StageLights } from './fx/StageLights';
 import { SafeImage } from './SafeImage';
-import { ScrollReveal } from './ScrollReveal';
+import { SectionIntro } from './SectionIntro';
+import { SongRows } from './SongRows';
 import type { PublicTab } from './TopBar';
 
 interface HomeViewProps {
   songs: SongRecord[];
   gallery: GalleryPhotoRecord[];
+  introDone: boolean;
   onNavigate: (tab: PublicTab) => void;
   onRequestBooking: () => void;
 }
 
-export function HomeView({
-  songs,
-  gallery,
-  onNavigate,
-  onRequestBooking,
-}: HomeViewProps) {
-  // Show a rich 9-photo real live-stage mosaic grid on Home
-  const stageGridPhotos = gallery.slice(0, 9);
-  const featuredSongs = songs.filter((s) => s.featured).slice(0, 4);
+const ARTISTS = ['K. S. Harishankar', 'Joby John', 'Vipin Xavier', 'Durga Viswanath', 'Prince Nayarambalam', 'Honey Sargam'];
+const OCCASIONS = ['Temple Utsavams', 'Church Perunnals', 'Weddings', 'Corporate Galas', 'Mega Shows', 'Cultural Nights'];
+
+// One stage still per performance format, all from the troupe's own channel.
+const FORMAT_FRAMES = [frame('5GoyUpYAbi8'), frame('IpfW-liIrXo'), frame('Q0p_9o3xdpk'), frame('j4P1qDiQJTs')];
+
+function Star({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <path d="M12 0c.6 6.4 5.6 11.4 12 12-6.4.6-11.4 5.6-12 12-.6-6.4-5.6-11.4-12-12C6.4 11.4 11.4 6.4 12 0Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function HomeView({ songs, gallery, introDone, onNavigate, onRequestBooking }: HomeViewProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const featuredSongs = songs.filter((s) => s.featured).slice(0, 5);
+  const collage = gallery.slice(0, 9);
+  const columns = [collage.slice(0, 3), collage.slice(3, 6), collage.slice(6, 9)];
+
+  /* ---------- Hero intro (runs when the preloader curtain lifts) ---------- */
+  useGSAP(
+    () => {
+      if (!introDone || prefersReducedMotion()) return;
+      const tl = gsap.timeline();
+      tl.from('[data-hero-media]', { scale: 1.35, duration: 2.6, ease: 'expo.out' }, 0)
+        .from('[data-hero-ml]', { yPercent: 40, autoAlpha: 0, duration: 2, ease: 'expo.out' }, 0.2)
+        .from('[data-hero-fade]', { y: 30, autoAlpha: 0, duration: 1.2, stagger: 0.08 }, 0.7);
+    },
+    { scope: root, dependencies: [introDone] },
+  );
+
+  /* ---------- Scroll choreography ---------- */
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+
+      // Hero: content drifts up and fades, the stage frame pushes back.
+      gsap.to('[data-hero-content]', {
+        yPercent: -25,
+        autoAlpha: 0,
+        ease: 'none',
+        scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: 'bottom 30%', scrub: true },
+      });
+      gsap.to('[data-hero-parallax]', {
+        yPercent: 22,
+        scale: 1.08,
+        ease: 'none',
+        scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true },
+      });
+      gsap.to('[data-hero-ml]', {
+        xPercent: -25,
+        ease: 'none',
+        scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true },
+      });
+
+      // Formats: pinned horizontal gallery on large screens.
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px)', () => {
+        const track = document.querySelector<HTMLElement>('[data-h-track]');
+        const section = document.querySelector<HTMLElement>('[data-h-section]');
+        if (!track || !section) return;
+        const distance = () => track.scrollWidth - window.innerWidth;
+        const tween = gsap.to(track, {
+          x: () => -distance(),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: () => `+=${distance()}`,
+            scrub: 1,
+            pin: true,
+            invalidateOnRefresh: true,
+            anticipatePin: 1,
+          },
+        });
+        gsap.to('[data-h-progress]', {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: section, start: 'top top', end: () => `+=${distance()}`, scrub: true },
+        });
+        // Each card's image counter-drifts inside its frame while the track moves.
+        gsap.utils.toArray<HTMLElement>('[data-h-img]').forEach((img) => {
+          gsap.fromTo(
+            img,
+            { xPercent: -12 },
+            {
+              xPercent: 12,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: img.parentElement,
+                containerAnimation: tween,
+                start: 'left right',
+                end: 'right left',
+                scrub: true,
+              },
+            },
+          );
+        });
+      });
+
+      // Collage: three columns travel at different speeds.
+      gsap.utils.toArray<HTMLElement>('[data-col]').forEach((col, i) => {
+        const speed = [-14, 10, -22][i] ?? 0;
+        gsap.fromTo(
+          col,
+          { yPercent: -speed / 2 },
+          {
+            yPercent: speed,
+            ease: 'none',
+            scrollTrigger: { trigger: '[data-collage]', start: 'top bottom', end: 'bottom top', scrub: true },
+          },
+        );
+      });
+
+      // Watch-live: the frame opens from an inset card to full-bleed.
+      gsap.fromTo(
+        '[data-expand]',
+        { clipPath: 'inset(14% 12% 14% 12% round 28px)' },
+        {
+          clipPath: 'inset(0% 0% 0% 0% round 0px)',
+          ease: 'none',
+          scrollTrigger: { trigger: '[data-expand-wrap]', start: 'top 85%', end: 'top 10%', scrub: true },
+        },
+      );
+      gsap.fromTo(
+        '[data-expand-img]',
+        { scale: 1.25 },
+        {
+          scale: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: '[data-expand-wrap]', start: 'top bottom', end: 'bottom top', scrub: true },
+        },
+      );
+
+      // Final CTA: giant line slides in from both sides.
+      gsap.from('[data-cta-left]', {
+        xPercent: -30,
+        ease: 'none',
+        scrollTrigger: { trigger: '[data-cta]', start: 'top bottom', end: 'center center', scrub: true },
+      });
+      gsap.from('[data-cta-right]', {
+        xPercent: 30,
+        ease: 'none',
+        scrollTrigger: { trigger: '[data-cta]', start: 'top bottom', end: 'center center', scrub: true },
+      });
+
+      ScrollTrigger.refresh();
+      return () => mm.revert();
+    },
+    { scope: root },
+  );
 
   return (
-    <div className="bg-[#FAF9F6]">
-      {/* Hero Split Section on Deep Velvet Auditorium Canvas */}
-      <section className="bg-[#141311] text-[#FAF9F6]">
-        <div className="max-w-[1200px] mx-auto px-6 py-16 lg:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-            <ScrollReveal className="lg:col-span-6 flex flex-col justify-center" yOffset={16}>
-              <p className="text-xs font-medium tracking-wide text-[#C9A45C] mb-5">
-                Kochi, Kerala · Established {TROUPE_INFO.established}
-              </p>
-              <h1
-                className="font-display font-semibold text-balance leading-[1.08] tracking-tight text-[#FAF9F6]"
-                style={{ fontSize: 'clamp(2.35rem, 4.2vw, 3.75rem)' }}
-              >
-                Live ganamela and orchestral music from Kochi.
-              </h1>
-              <p className="text-base text-[#D6D2C8] leading-relaxed mt-6 max-w-xl">
-                {TROUPE_INFO.name} ({TROUPE_INFO.altSpelling}), organized by music
-                director {TROUPE_INFO.leader}, brings playback-grade vocals including
-                K. S. Harishankar, Joby John, Vipin Xavier, and Durga Viswanath to
-                temple festivals, church feasts, weddings, and mega shows.
-              </p>
-              <div className="flex flex-wrap items-center gap-4 mt-8">
-                <button
-                  type="button"
-                  onClick={onRequestBooking}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold bg-[#C9A45C] text-[#141311] hover:bg-[#D8B56E] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Book the Troupe
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('songs')}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-[#FAF9F6] border border-[#3E3A33] hover:border-[#C9A45C] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Explore Song Catalog
-                </button>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal className="lg:col-span-6 flex" delay={120} yOffset={24}>
-              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:min-h-[420px] overflow-hidden border border-[#2C2924]">
-                <SafeImage
-                  src={TROUPE_INFO.heroImage}
-                  alt="Cochin Navadarshan live ganamela orchestra on stage"
-                  className="w-full h-full object-cover"
-                  fallbackTitle="Cochin Navadharsan"
-                  fallbackSubtitle="Live Stage Orchestra, Kochi"
-                />
-                <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-end p-5">
-                  <p className="text-xs text-[#E8E4DA]">
-                    Original live stage recording · Pramadavanam Veendum, Cochin Navadarshan
-                  </p>
-                </div>
-              </div>
-            </ScrollReveal>
+    <div ref={root} className="bg-ink">
+      {/* ================= HERO ================= */}
+      <section data-hero className="relative h-[100svh] min-h-[680px] overflow-hidden">
+        <div data-hero-parallax className="absolute inset-0">
+          <div data-hero-media className="absolute inset-0">
+            <SafeImage
+              src={TROUPE_INFO.heroImage}
+              alt="Cochin Navadharsan live ganamela orchestra on stage"
+              className="w-full h-full object-cover"
+              fallbackTitle="Cochin Navadharsan"
+            />
           </div>
-
-          {/* Full-width 4-column metrics strip below hero split */}
-          <ScrollReveal delay={180} className="mt-14 pt-10 border-t border-[#2A2824] grid grid-cols-2 lg:grid-cols-4 gap-8">
-            <div>
-              <p className="font-mono text-2xl font-medium text-[#FAF9F6] tabular-nums">
-                2009
-              </p>
-              <p className="text-xs text-[#B5B0A4] mt-1">
-                Established in Vennala, Kochi
-              </p>
-            </div>
-            <div>
-              <p className="font-mono text-2xl font-medium text-[#FAF9F6] tabular-nums">
-                15+ yrs
-              </p>
-              <p className="text-xs text-[#B5B0A4] mt-1">
-                Live festivals, feasts &amp; weddings
-              </p>
-            </div>
-            <div>
-              <p className="font-mono text-2xl font-medium text-[#FAF9F6] tabular-nums">
-                {gallery.length} photos
-              </p>
-              <p className="text-xs text-[#B5B0A4] mt-1">
-                Original stage concert archive
-              </p>
-            </div>
-            <div>
-              <p className="font-mono text-2xl font-medium text-[#FAF9F6] tabular-nums">
-                2 offices
-              </p>
-              <p className="text-xs text-[#B5B0A4] mt-1">
-                Vennala Studio &amp; Maradu, Ernakulam
-              </p>
-            </div>
-          </ScrollReveal>
         </div>
-      </section>
+        <div className="absolute inset-0 bg-gradient-to-b from-ink/80 via-ink/35 to-ink" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(10,9,8,0.85)_100%)]" aria-hidden="true" />
+        <StageLights />
 
-      {/* Performance Formats Section */}
-      <section className="max-w-[1200px] mx-auto px-6 py-20 lg:py-24">
-        <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide text-[#A67C2E] mb-3">
-              Stage Offerings
-            </p>
-            <h2 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-balance text-[#141311]">
-              Four performance formats crafted for Kerala stages
-            </h2>
+        <p
+          data-hero-ml
+          aria-hidden="true"
+          className="absolute top-[16%] left-[4%] font-ml font-extrabold whitespace-nowrap leading-none text-outline text-[clamp(5rem,17vw,17rem)] select-none"
+        >
+          നവദർശൻ
+        </p>
+
+        <div data-hero-content className="relative h-full max-w-[1440px] mx-auto px-5 sm:px-8 flex flex-col justify-end pb-10 sm:pb-14">
+          <div data-hero-fade className="flex items-center gap-3 mb-6 font-mono text-[11px] uppercase tracking-[0.2em] text-cream/70">
+            <span className="w-2 h-2 rounded-full bg-ember animate-[pulse-dot_1.6s_ease-in-out_infinite]" />
+            Live from Kochi, Kerala · Since {TROUPE_INFO.established}
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('legacy')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141311] hover:text-[#A67C2E] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+
+          <SplitHeading
+            as="h1"
+            by="chars"
+            trigger="immediate"
+            play={introDone}
+            delay={0.15}
+            className="font-display font-extrabold uppercase tracking-[-0.045em] leading-[0.82] text-cream text-[clamp(2.5rem,12.4vw,14rem)]"
           >
-            Read Our Legacy
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </ScrollReveal>
+            Cochin Navadharsan
+          </SplitHeading>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10 border-t border-[#E5E1D8] pt-10">
-          {PERFORMANCE_FORMATS.map((fmt, idx) => (
-            <ScrollReveal
-              key={fmt.code}
-              delay={idx * 70}
-              className="pb-8 border-b border-[#E5E1D8] flex flex-col justify-between"
-            >
-              <div>
-                <p className="font-mono text-xs text-[#A67C2E] tabular-nums mb-2">
-                  {fmt.code}.
-                </p>
-                <h3 className="font-display text-2xl font-semibold text-[#141311]">
-                  {fmt.title}
-                </h3>
-                <p className="text-sm text-[#525049] leading-relaxed mt-3">
-                  {fmt.description}
-                </p>
-              </div>
-              <p className="text-xs text-[#726E65] mt-5">{fmt.idealFor}</p>
-            </ScrollReveal>
-          ))}
+          <div className="mt-8 sm:mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <p data-hero-fade className="lg:col-span-5 font-serif italic text-[clamp(1.3rem,2.2vw,1.9rem)] leading-snug text-cream/85">
+              Ganamela, orchestra &amp; fusion that turns temple grounds, church courtyards and
+              wedding halls into <span className="text-gold">concert stages.</span>
+            </p>
+            <div data-hero-fade className="lg:col-span-4 lg:col-start-7 flex flex-wrap gap-3">
+              <Magnetic>
+                <button type="button" onClick={onRequestBooking} className="btn btn-primary">
+                  Book the troupe <ArrowRight className="w-4 h-4" />
+                </button>
+              </Magnetic>
+              <Magnetic>
+                <button type="button" onClick={() => onNavigate('songs')} className="btn btn-ghost">
+                  Hear the setlist
+                </button>
+              </Magnetic>
+            </div>
+            <div data-hero-fade className="hidden lg:flex lg:col-span-2 lg:col-start-11 flex-col items-end gap-3 text-right">
+              <Equalizer bars={7} className="h-6" />
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-mute leading-relaxed">
+                Now on stage
+                <br />
+                <span className="text-cream">Pramadavanam Veendum</span>
+              </p>
+            </div>
+          </div>
+
         </div>
       </section>
 
-      {/* Expanded Live Stage Photo Grid (9 real YouTube concert shots) */}
-      <section className="bg-[#F3F1EC] border-y border-[#E5E1D8]">
-        <div className="max-w-[1200px] mx-auto px-6 py-20 lg:py-24">
-          <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <p className="text-xs font-semibold tracking-wide text-[#A67C2E] mb-2">
-                Live Stage Grid
-              </p>
-              <h2 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-[#141311]">
-                Original concert frames from Cochin Navadarshan
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('gallery')}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141311] hover:text-[#A67C2E] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Open all {gallery.length} photos
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </ScrollReveal>
+      {/* ================= MARQUEE ================= */}
+      <section aria-label="Featured voices and occasions" className="relative py-10 sm:py-16 overflow-hidden">
+        <Marquee duration={38} className="py-2">
+          {ARTISTS.map((name) => (
+            <span key={name} className="flex items-center gap-8 pr-8">
+              <span className="font-display font-bold uppercase tracking-[-0.03em] text-[clamp(2.5rem,7vw,6.5rem)] leading-none text-cream">
+                {name}
+              </span>
+              <Star className="w-8 h-8 sm:w-12 sm:h-12 text-gold" />
+            </span>
+          ))}
+        </Marquee>
+        <div className="-rotate-2 mt-6 sm:mt-10 bg-gold text-ink py-4 sm:py-5 scale-105">
+          <Marquee duration={26} reverse>
+            {OCCASIONS.map((o) => (
+              <span key={o} className="flex items-center gap-6 pr-6">
+                <span className="font-display font-bold uppercase tracking-tight text-xl sm:text-3xl">{o}</span>
+                <Star className="w-5 h-5" />
+              </span>
+            ))}
+          </Marquee>
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {stageGridPhotos.map((photo, idx) => (
-              <ScrollReveal key={photo.id} delay={(idx % 3) * 80}>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('gallery')}
-                  className="group w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A67C2E]"
-                >
-                  <div className="aspect-[16/10] overflow-hidden bg-[#141311] border border-[#DDD8CD]">
+      {/* ================= MANIFESTO ================= */}
+      <section className="max-w-[1440px] mx-auto px-5 sm:px-8 py-24 lg:py-40">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          <div className="lg:col-span-3">
+            <Reveal>
+              <p className="eyebrow">(01) The troupe</p>
+            </Reveal>
+          </div>
+          <div className="lg:col-span-9">
+            <ScrubText className="font-display font-semibold tracking-[-0.025em] leading-[1.12] text-cream text-[clamp(1.9rem,4.2vw,4rem)]">
+              Since 2009, music director Manoj Navadarshan and a close circle of Kochi stage musicians have
+              brought cinema-grade live orchestration to Kerala's festival nights — honouring every original
+              film score, note for note, in front of crowds of thousands.
+            </ScrubText>
+          </div>
+        </div>
+
+        <div className="mt-20 lg:mt-32 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
+          <div className="lg:col-span-5">
+            <ParallaxImage
+              src={TROUPE_INFO.leaderPortrait}
+              alt="Full Cochin Navadarshan orchestra on stage"
+              className="aspect-[4/5] rounded-2xl"
+              fallbackTitle={TROUPE_INFO.leader}
+            />
+            <Reveal className="mt-5 flex items-center justify-between text-sm">
+              <span className="text-cream">{TROUPE_INFO.leader}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-mute">Founder · Music director</span>
+            </Reveal>
+          </div>
+
+          <div className="lg:col-span-6 lg:col-start-7">
+            <Reveal stagger={0.1} className="grid grid-cols-2 gap-x-8 gap-y-14">
+              {[
+                { node: <Counter from={1990} to={2009} />, label: 'Founded in Vennala, Kochi' },
+                { node: <Counter to={15} suffix="+" />, label: 'Years of live festival seasons' },
+                { node: <Counter to={16} />, label: 'Musicians on a full ganamela stage' },
+                { node: <Counter to={4} />, label: 'Signature performance formats' },
+              ].map((s) => (
+                <div key={s.label} data-reveal-item className="border-t border-cream/15 pt-6">
+                  <p className="font-display font-bold tracking-[-0.04em] text-[clamp(3rem,6vw,5.5rem)] leading-none text-cream">
+                    {s.node}
+                  </p>
+                  <p className="mt-3 text-sm text-mute max-w-[16rem]">{s.label}</p>
+                </div>
+              ))}
+            </Reveal>
+            <Reveal delay={0.2} className="mt-14">
+              <button type="button" onClick={() => onNavigate('legacy')} className="group inline-flex items-center gap-4 cursor-pointer">
+                <span className="w-14 h-14 rounded-full border border-cream/20 flex items-center justify-center group-hover:bg-gold group-hover:border-gold group-hover:text-ink transition-all duration-500">
+                  <ArrowRight className="w-5 h-5 transition-transform duration-500 group-hover:-rotate-45" />
+                </span>
+                <span className="font-display text-xl font-semibold link-draw">Read the full story</span>
+              </button>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= FORMATS (horizontal pin) ================= */}
+      <section data-h-section className="relative bg-ink-2 overflow-hidden lg:h-screen">
+        <div data-h-track className="flex flex-col lg:flex-row lg:h-full lg:w-max">
+          <div className="lg:w-[42vw] shrink-0 px-5 sm:px-8 lg:pl-[max(2rem,calc((100vw-1440px)/2+2rem))] lg:pr-16 pt-24 pb-12 lg:py-0 flex flex-col justify-center">
+            <p className="eyebrow mb-6">(02) Stage formats</p>
+            <h2 className="font-display font-bold tracking-[-0.035em] leading-[0.95] text-[clamp(2.6rem,5vw,5rem)] text-cream">
+              Four ways to light up a <span className="font-serif italic font-normal text-gold">stage.</span>
+            </h2>
+            <p className="mt-6 text-cream/60 max-w-sm leading-relaxed">
+              From a full 16-piece ganamela to a heritage Kathakali segment — each format is rehearsed
+              in Vennala and built for Kerala crowds.
+            </p>
+            <div className="hidden lg:flex items-center gap-4 mt-12">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-mute">Scroll</span>
+              <div className="w-40 h-px bg-cream/15 overflow-hidden">
+                <div data-h-progress className="h-full bg-gold origin-left" style={{ transform: 'scaleX(0)' }} />
+              </div>
+            </div>
+          </div>
+
+          {PERFORMANCE_FORMATS.map((fmt, i) => (
+            <article
+              key={fmt.code}
+              className="group relative shrink-0 px-5 sm:px-8 lg:px-0 lg:pr-8 pb-10 lg:pb-0 lg:w-[min(46vw,640px)] lg:h-full flex items-center"
+            >
+              <div className="relative w-full lg:h-[72vh] rounded-2xl overflow-hidden border border-cream/10 bg-ink">
+                <div className="relative aspect-[4/3] lg:aspect-auto lg:absolute lg:inset-0 overflow-hidden">
+                  <div data-h-img className="absolute inset-y-0 -inset-x-[14%]">
                     <SafeImage
-                      src={photo.imageUrl}
-                      alt={photo.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                      fallbackTitle={photo.title}
-                      fallbackSubtitle={photo.year}
+                      src={FORMAT_FRAMES[i]}
+                      alt={fmt.title}
+                      className="w-full h-full object-cover transition-transform duration-[1.4s] ease-[var(--ease-out-expo)] group-hover:scale-105"
+                      fallbackTitle={fmt.title}
                     />
                   </div>
-                  <p className="font-display text-lg font-medium text-[#141311] mt-3 group-hover:text-[#A67C2E] transition-colors leading-snug">
-                    {photo.title}
-                  </p>
-                  <p className="text-xs text-[#6B675E] mt-1">
-                    {photo.category} · {photo.year}
-                  </p>
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-transparent" />
+                </div>
+                <span className="absolute top-5 right-6 font-display font-extrabold text-outline text-[clamp(4rem,9vw,8rem)] leading-none">
+                  {fmt.code}
+                </span>
+                <div className="relative lg:absolute lg:inset-x-0 lg:bottom-0 p-6 lg:p-9">
+                  <h3 className="font-display font-bold tracking-[-0.02em] text-[clamp(1.7rem,2.6vw,2.6rem)] leading-[1.02] text-cream">
+                    {fmt.title}
+                  </h3>
+                  <p className="mt-3 text-sm lg:text-[15px] text-cream/70 leading-relaxed max-w-md">{fmt.description}</p>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {fmt.idealFor.split('·').map((t) => (
+                      <span key={t} className="px-3 py-1 rounded-full bg-cream/10 backdrop-blur text-[11px] text-cream/85">
+                        {t.trim()}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+          <div className="hidden lg:block shrink-0 w-[8vw]" />
+        </div>
+      </section>
+
+      {/* ================= STAGE COLLAGE ================= */}
+      <section data-collage className="relative py-24 lg:py-40 overflow-hidden">
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8">
+          <SectionIntro
+            eyebrow={`(03) From the stage · ${gallery.length} frames`}
+            title="Lights. Crowd. Encore."
+            aside={
+              <Magnetic>
+                <button type="button" onClick={() => onNavigate('gallery')} className="btn btn-ghost">
+                  Open the gallery <ArrowUpRight className="w-4 h-4" />
                 </button>
-              </ScrollReveal>
+              </Magnetic>
+            }
+          />
+          <div className="mt-16 lg:mt-24 grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 lg:h-[120vh] lg:overflow-hidden">
+            {columns.map((col, ci) => (
+              <div
+                key={ci}
+                data-col
+                className={`flex flex-col gap-3 sm:gap-5 ${ci === 2 ? 'hidden md:flex' : ''} ${ci === 1 ? 'lg:pt-24' : ''}`}
+              >
+                {col.map((photo) => (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    data-cursor="View"
+                    onClick={() => onNavigate('gallery')}
+                    className="group relative block w-full overflow-hidden rounded-xl cursor-pointer"
+                  >
+                    <div className="aspect-[4/5] overflow-hidden">
+                      <SafeImage
+                        src={photo.imageUrl}
+                        alt={photo.title}
+                        className="w-full h-full object-cover grayscale-[35%] transition-all duration-[1.2s] ease-[var(--ease-out-expo)] group-hover:grayscale-0 group-hover:scale-110"
+                        fallbackTitle={photo.title}
+                      />
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-ink/90 to-transparent translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-700 text-left">
+                      <p className="text-sm font-semibold text-cream leading-snug">{photo.title}</p>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gold mt-1">{photo.category}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Featured Repertoire Preview */}
-      <section className="max-w-[1200px] mx-auto px-6 py-20">
-        <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div>
-            <p className="text-xs font-semibold tracking-wide text-[#A67C2E] mb-2">
-              Live Repertoire
-            </p>
-            <h2 className="font-display text-3xl font-semibold tracking-tight text-[#141311]">
-              Signature songs from the catalog
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('songs')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141311] hover:text-[#A67C2E] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            View all {songs.length} songs
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </ScrollReveal>
+      {/* ================= SETLIST ================= */}
+      <section className="max-w-[1440px] mx-auto px-5 sm:px-8 pb-24 lg:pb-40">
+        <SectionIntro
+          eyebrow="(04) Signature setlist"
+          title="Songs the crowd sings back."
+          aside={
+            <button type="button" onClick={() => onNavigate('songs')} className="group inline-flex items-center gap-3 text-sm font-semibold text-cream cursor-pointer">
+              <span className="link-draw">All {songs.length} arrangements</span>
+              <ArrowRight className="w-4 h-4 transition-transform duration-500 group-hover:translate-x-1" />
+            </button>
+          }
+        />
+        <div className="mt-14 lg:mt-20">
+          <SongRows songs={featuredSongs} />
+        </div>
+      </section>
 
-        <div className="divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
-          {featuredSongs.map((song, idx) => (
-            <ScrollReveal key={song.id} delay={idx * 60}>
-              <div className="py-5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:bg-[#F3F1EC]/60 px-2 transition-colors">
-                <div className="md:col-span-5">
-                  <p className="font-display text-lg font-medium text-[#141311]">
-                    {song.title}
-                  </p>
-                  <p className="text-xs text-[#6B675E] mt-0.5">
-                    {song.movieOrAlbum} · {song.originalSinger}
-                  </p>
-                </div>
-                <div className="md:col-span-4 text-xs text-[#525049]">
-                  {song.language} · {song.category}
-                </div>
-                <div className="md:col-span-2 font-mono text-xs text-[#6B675E] tabular-nums">
-                  {song.musicalKey} · {song.duration}
-                </div>
-                <div className="md:col-span-1 flex md:justify-end">
-                  <a
-                    href={song.youtubeUrl || TROUPE_INFO.socials.youtube}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Watch ${song.title} on YouTube`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#A67C2E] hover:text-[#141311] transition-colors"
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            </ScrollReveal>
+      {/* ================= WATCH LIVE (expanding frame) ================= */}
+      <section data-expand-wrap className="relative h-[90vh] lg:h-[120vh]">
+        <div data-expand className="sticky top-0 h-[90vh] lg:h-screen overflow-hidden">
+          <div data-expand-img className="absolute inset-0">
+            <SafeImage src={frame('IUGN-zN1eF4')} alt="High-energy trio on the Navadarshan stage" className="w-full h-full object-cover" />
+          </div>
+          <div className="absolute inset-0 bg-ink/55" />
+          <StageLights intensity={0.8} />
+          <div className="relative h-full flex flex-col items-center justify-center text-center px-6">
+            <p className="eyebrow mb-6">(05) Watch live</p>
+            <h2 className="font-display font-extrabold uppercase tracking-[-0.04em] leading-[0.88] text-[clamp(3rem,10vw,10rem)] text-cream">
+              Feel the
+              <br />
+              <span className="font-serif italic normal-case font-normal text-gold tracking-normal">festival night</span>
+            </h2>
+            <a
+              href={TROUPE_INFO.socials.youtube}
+              target="_blank"
+              rel="noreferrer"
+              data-cursor="Play"
+              className="group mt-10 text-cream"
+              aria-label="Watch Cochin Navadarshan live on YouTube"
+            >
+              <RotatingBadge text="Watch on YouTube • Full live recordings • " className="w-32 h-32 sm:w-40 sm:h-40" />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= CHANNELS ================= */}
+      <section className="max-w-[1440px] mx-auto px-5 sm:px-8 py-24 lg:py-40">
+        <SectionIntro eyebrow="(06) Follow the troupe" title="Backstage, every week." />
+        <div className="mt-14 lg:mt-20 border-t border-cream/12">
+          {SOCIAL_HIGHLIGHTS.map((social) => (
+            <Reveal key={social.platform}>
+              <a
+                href={social.url}
+                target="_blank"
+                rel="noreferrer"
+                className="group relative grid grid-cols-12 gap-4 items-center py-8 lg:py-10 border-b border-cream/12 overflow-hidden"
+              >
+                <span className="absolute inset-0 bg-gold origin-bottom scale-y-0 group-hover:scale-y-100 transition-transform duration-700 ease-[var(--ease-out-expo)]" />
+                <span className="relative col-span-9 md:col-span-5 font-display font-bold tracking-[-0.03em] text-[clamp(2.2rem,5.5vw,5rem)] leading-none text-cream group-hover:text-ink transition-colors duration-500 group-hover:translate-x-4 transform-gpu ease-[var(--ease-out-expo)] duration-700">
+                  {social.platform}
+                </span>
+                <span className="relative hidden md:block md:col-span-5 text-sm text-cream/60 group-hover:text-ink/80 transition-colors duration-500 leading-relaxed">
+                  <span className="block font-mono text-[11px] uppercase tracking-[0.16em] text-gold group-hover:text-ink mb-2">{social.handle}</span>
+                  {social.description}
+                </span>
+                <span className="relative col-span-3 md:col-span-2 flex justify-end">
+                  <span className="w-14 h-14 rounded-full border border-cream/20 group-hover:border-ink flex items-center justify-center text-cream group-hover:text-ink transition-all duration-500 group-hover:rotate-45">
+                    <ArrowUpRight className="w-5 h-5" />
+                  </span>
+                </span>
+              </a>
+            </Reveal>
           ))}
         </div>
       </section>
 
-      {/* Social Media Hub */}
-      <section className="bg-[#141311] text-[#FAF9F6] border-t border-[#2A2824]">
-        <div className="max-w-[1200px] mx-auto px-6 py-20">
-          <ScrollReveal className="max-w-2xl mb-12">
-            <p className="text-xs font-semibold tracking-wide text-[#C9A45C] mb-3">
-              Official Channels
-            </p>
-            <h2 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-balance">
-              Follow Cochin Navadharsan across social media
-            </h2>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-[#2A2824] pt-10">
-            {SOCIAL_HIGHLIGHTS.map((social, idx) => (
-              <ScrollReveal key={social.platform} delay={idx * 80}>
-                <a
-                  href={social.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group flex flex-col justify-between h-full pb-6 border-b border-[#2A2824] hover:border-[#C9A45C] transition-colors"
-                >
-                  <div>
-                    <p className="font-mono text-xs text-[#C9A45C]">{social.handle}</p>
-                    <h3 className="font-display text-2xl font-semibold mt-2 text-[#FAF9F6]">
-                      {social.platform}
-                    </h3>
-                    <p className="text-sm text-[#C8C3B8] leading-relaxed mt-3">
-                      {social.description}
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#C9A45C] mt-6 group-hover:text-white transition-colors">
-                    {social.cta}
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </span>
-                </a>
-              </ScrollReveal>
-            ))}
+      {/* ================= BOOKING CTA ================= */}
+      <section data-cta className="relative overflow-hidden py-24 lg:py-36 border-t border-cream/10">
+        <StageLights intensity={0.5} />
+        <div className="relative text-center">
+          <p className="eyebrow justify-center mb-10">Dec – May dates fill first</p>
+          <h2 className="font-display font-extrabold uppercase tracking-[-0.05em] leading-[0.85] text-[clamp(3.2rem,12vw,12rem)]">
+            <span data-cta-left className="block text-cream whitespace-nowrap">Let&apos;s light up</span>
+            <span data-cta-right className="block text-gradient whitespace-nowrap">your stage</span>
+          </h2>
+          <div className="mt-14 flex flex-col sm:flex-row items-center justify-center gap-6">
+            <Magnetic strength={0.4}>
+              <button
+                type="button"
+                onClick={onRequestBooking}
+                className="group relative w-40 h-40 rounded-full bg-gold text-ink font-display font-bold text-lg flex flex-col items-center justify-center gap-1 cursor-pointer overflow-hidden"
+              >
+                <span className="absolute inset-0 bg-cream scale-0 group-hover:scale-100 rounded-full transition-transform duration-700 ease-[var(--ease-out-expo)]" />
+                <span className="relative">Book now</span>
+                <ArrowDown className="relative w-5 h-5 -rotate-90 transition-transform duration-500 group-hover:rotate-[-45deg]" />
+              </button>
+            </Magnetic>
+            <div className="text-center sm:text-left">
+              <a href={`tel:${TROUPE_INFO.primaryPhoneRaw}`} className="block font-display text-2xl font-semibold text-cream link-draw w-fit mx-auto sm:mx-0">
+                {TROUPE_INFO.phones[0]}
+              </a>
+              <a
+                href={TROUPE_INFO.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-mute hover:text-gold transition-colors"
+              >
+                Or message on WhatsApp <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
+            </div>
           </div>
         </div>
       </section>

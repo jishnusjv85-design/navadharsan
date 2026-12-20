@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { frame } from '../lib/media';
+import { gsap, prefersReducedMotion, setScrollLocked, useGSAP } from '../lib/motion';
 import type { GalleryCategory, GalleryPhotoRecord } from '../types/troupe';
+import { PageHero } from './PageHero';
 import { SafeImage } from './SafeImage';
-import { ScrollReveal } from './ScrollReveal';
 
 interface GalleryViewProps {
   photos: GalleryPhotoRecord[];
@@ -19,197 +21,239 @@ const CATEGORIES: ('All' | GalleryCategory)[] = [
   'Mega Show',
 ];
 
+// A rhythm of tall / wide tiles so the wall reads like a contact sheet, not a grid.
+const SPANS = [
+  'md:col-span-7 aspect-[16/10]',
+  'md:col-span-5 aspect-[4/5] md:aspect-auto',
+  'md:col-span-4 aspect-[4/5]',
+  'md:col-span-4 aspect-[4/5]',
+  'md:col-span-4 aspect-[4/5]',
+  'md:col-span-5 aspect-[4/5] md:aspect-auto',
+  'md:col-span-7 aspect-[16/10]',
+];
+
 export function GalleryView({ photos, loading }: GalleryViewProps) {
   const [category, setCategory] = useState<'All' | GalleryCategory>('All');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
 
-  const filtered = useMemo(() => {
-    if (category === 'All') return photos;
-    return photos.filter((p) => p.category === category);
-  }, [photos, category]);
+  const filtered = useMemo(
+    () => (category === 'All' ? photos : photos.filter((p) => p.category === category)),
+    [photos, category],
+  );
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.utils.toArray<HTMLElement>('[data-tile]').forEach((tile) => {
+        const img = tile.querySelector('img, [role="img"]');
+        gsap.fromTo(
+          tile,
+          { clipPath: 'inset(0% 0% 100% 0% round 16px)' },
+          {
+            clipPath: 'inset(0% 0% 0% 0% round 16px)',
+            duration: 1.4,
+            ease: 'expo.inOut',
+            scrollTrigger: { trigger: tile, start: 'top 92%', once: true },
+          },
+        );
+        if (img) {
+          gsap.fromTo(
+            img,
+            { scale: 1.4 },
+            { scale: 1, duration: 2, ease: 'expo.out', scrollTrigger: { trigger: tile, start: 'top 92%', once: true } },
+          );
+        }
+      });
+    },
+    { scope: grid, dependencies: [filtered] , revertOnUpdate: true },
+  );
+
+  const step = (dir: 1 | -1) =>
+    setActiveIndex((prev) => (prev === null ? null : (prev + dir + filtered.length) % filtered.length));
 
   useEffect(() => {
     if (activeIndex === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setActiveIndex(null);
-      if (e.key === 'ArrowRight') {
-        setActiveIndex((prev) =>
-          prev === null ? null : (prev + 1) % filtered.length,
-        );
-      }
-      if (e.key === 'ArrowLeft') {
-        setActiveIndex((prev) =>
-          prev === null ? null : (prev - 1 + filtered.length) % filtered.length,
-        );
-      }
+      if (e.key === 'ArrowRight') step(1);
+      if (e.key === 'ArrowLeft') step(-1);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, filtered.length]);
+
+  const isOpen = activeIndex !== null;
+  useEffect(() => {
+    setScrollLocked(isOpen);
+    if (isOpen && box.current && !prefersReducedMotion()) {
+      gsap.fromTo(box.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, ease: 'power2.out' });
+    }
+    return () => setScrollLocked(false);
+  }, [isOpen]);
+
+  // Each photo change: the frame wipes in.
+  useEffect(() => {
+    if (activeIndex === null || prefersReducedMotion()) return;
+    gsap.fromTo(
+      '[data-lb-img]',
+      { clipPath: 'inset(0% 0% 0% 100%)', scale: 1.08 },
+      { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1, ease: 'expo.out' },
+    );
+    gsap.fromTo('[data-lb-text]', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, stagger: 0.06, delay: 0.15 });
+  }, [activeIndex]);
 
   const activePhoto = activeIndex !== null ? filtered[activeIndex] : null;
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-14 lg:py-20">
-      <ScrollReveal className="max-w-2xl">
-        <p className="text-xs font-semibold tracking-wide text-[#A67C2E] mb-3">
-          Photo Gallery · {photos.length} Original Frames
-        </p>
-        <h1 className="font-display text-4xl lg:text-5xl font-semibold tracking-tight text-balance text-[#141311]">
-          Real stage moments from Cochin Navadarshan
-        </h1>
-        <p className="text-base text-[#525049] leading-relaxed mt-4">
-          Authentic performance captures from Cochin Navadarshan’s official YouTube
-          channel — spanning headline vocalists, full orchestra setups, dance crews,
-          and festival nights.
-        </p>
-      </ScrollReveal>
+    <div className="bg-ink">
+      <PageHero
+        eyebrow={`Gallery · ${photos.length} original frames`}
+        title="Real nights. Real crowds."
+        malayalam="വേദി"
+        image={frame('bhyZyjQXBXg')}
+        intro="Stage captures from Cochin Navadarshan's official channel — headline vocalists, full orchestra setups, dance crews and festival nights across Kerala."
+      />
 
-      <div className="mt-10 pb-6 border-b border-[#E5E1D8] flex flex-wrap items-center gap-2">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => {
-              setCategory(cat);
-              setActiveIndex(null);
-            }}
-            className={`px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              category === cat
-                ? 'bg-[#141311] text-[#FAF9F6]'
-                : 'bg-[#F3F1EC] text-[#525049] hover:text-[#141311]'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="aspect-[4/3] bg-[#F3F1EC] animate-pulse" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="py-16 text-center">
-          <p className="font-display text-xl text-[#141311]">No photos in this category</p>
-          <button
-            type="button"
-            onClick={() => setCategory('All')}
-            className="mt-4 px-4 py-2 text-xs font-semibold bg-[#141311] text-[#FAF9F6] cursor-pointer"
-          >
-            Show All Photos
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mt-10">
-          {filtered.map((photo, index) => {
-            const isHeroTile = index === 0 && filtered.length >= 3;
+      <section className="max-w-[1440px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-8 border-b border-cream/10" role="group" aria-label="Filter photos">
+          {CATEGORIES.map((cat) => {
+            const count = cat === 'All' ? photos.length : photos.filter((p) => p.category === cat).length;
             return (
-              <ScrollReveal
-                key={photo.id}
-                delay={(index % 3) * 65}
-                className={isHeroTile ? 'md:col-span-8' : 'md:col-span-4'}
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={category === cat}
+                onClick={() => {
+                  setCategory(cat);
+                  setActiveIndex(null);
+                }}
+                className="chip"
               >
-                <button
-                  type="button"
-                  onClick={() => setActiveIndex(index)}
-                  className="group w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A67C2E]"
-                >
-                  <div
-                    className={`overflow-hidden bg-[#141311] border border-[#E5E1D8] ${
-                      isHeroTile ? 'aspect-[16/10]' : 'aspect-[16/10]'
-                    }`}
-                  >
-                    <SafeImage
-                      src={photo.imageUrl}
-                      alt={photo.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                      fallbackTitle={photo.title}
-                      fallbackSubtitle={photo.year}
-                    />
-                  </div>
-                  <div className="mt-3">
-                    <p className="font-display text-lg font-medium text-[#141311] group-hover:text-[#A67C2E] transition-colors leading-snug">
-                      {photo.title}
-                    </p>
-                    <p className="text-xs text-[#6B675E] mt-1">
-                      {photo.category} · {photo.location} · {photo.year}
-                    </p>
-                  </div>
-                </button>
-              </ScrollReveal>
+                {cat} <span className="opacity-50 ml-1 tabular-nums">{count}</span>
+              </button>
             );
           })}
         </div>
-      )}
 
-      {/* Fullscreen Lightbox */}
+        {loading && photos.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-10">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="aspect-[4/5] rounded-2xl bg-cream/5 animate-pulse" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="py-24 text-center">
+            <p className="font-display text-3xl font-bold text-cream">Nothing in this category yet</p>
+            <button type="button" onClick={() => setCategory('All')} className="btn btn-ghost mt-8">
+              Show all photos
+            </button>
+          </div>
+        ) : (
+          <div ref={grid} className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 mt-10">
+            {filtered.map((photo, index) => (
+              <button
+                key={photo.id}
+                type="button"
+                data-tile
+                data-cursor="Open"
+                onClick={() => setActiveIndex(index)}
+                className={`group relative overflow-hidden rounded-2xl bg-ink-2 cursor-pointer text-left ${SPANS[index % SPANS.length]}`}
+              >
+                <SafeImage
+                  src={photo.imageUrl}
+                  alt={photo.title}
+                  className="absolute inset-0 w-full h-full object-cover transition-[filter,transform] duration-[1.2s] ease-[var(--ease-out-expo)] group-hover:scale-[1.06]"
+                  fallbackTitle={photo.title}
+                  fallbackSubtitle={photo.year}
+                />
+                <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/10 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-500" />
+                <span className="absolute top-4 left-4 font-mono text-[10px] text-cream/70 tabular-nums">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className="absolute inset-x-0 bottom-0 p-5 lg:p-6">
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-gold">
+                    {photo.category} · {photo.year}
+                  </span>
+                  <span className="block mt-2 font-display text-xl lg:text-2xl font-semibold leading-tight text-cream transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:-translate-y-1">
+                    {photo.title}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Lightbox */}
       {activePhoto && activeIndex !== null && (
         <div
-          className="fixed inset-0 z-50 bg-[#0D0C0A]/95 text-[#FAF9F6] flex flex-col justify-between p-6"
+          ref={box}
+          className="fixed inset-0 z-[80] bg-ink/97 backdrop-blur-xl text-cream flex flex-col p-5 sm:p-8"
           role="dialog"
           aria-modal="true"
           aria-label={activePhoto.title}
+          data-lenis-prevent
         >
           <div className="flex items-center justify-between gap-4">
-            <p className="font-mono text-xs text-[#C9A45C] tabular-nums">
-              {String(activeIndex + 1).padStart(2, '0')} /{' '}
-              {String(filtered.length).padStart(2, '0')}
+            <p className="font-mono text-xs text-mute tabular-nums">
+              <span className="text-gold">{String(activeIndex + 1).padStart(2, '0')}</span> / {String(filtered.length).padStart(2, '0')}
             </p>
             <button
               type="button"
               onClick={() => setActiveIndex(null)}
-              aria-label="Close lightbox"
-              className="w-10 h-10 flex items-center justify-center border border-[#3E3A33] hover:border-[#C9A45C] transition-colors cursor-pointer"
+              aria-label="Close"
+              className="w-12 h-12 rounded-full border border-cream/20 flex items-center justify-center hover:bg-cream hover:text-ink transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="flex-1 flex items-center justify-center gap-4 my-4 min-h-0">
-            {filtered.length > 1 && (
-              <button
-                type="button"
-                aria-label="Previous photo"
-                onClick={() =>
-                  setActiveIndex((activeIndex - 1 + filtered.length) % filtered.length)
-                }
-                className="hidden sm:flex w-11 h-11 shrink-0 items-center justify-center border border-[#3E3A33] hover:border-[#C9A45C] cursor-pointer"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-            )}
-            <div className="max-w-4xl max-h-full w-full flex items-center justify-center overflow-hidden">
+          <div className="flex-1 min-h-0 flex items-center justify-center py-6">
+            <div data-lb-img className="relative max-w-6xl w-full h-full flex items-center justify-center overflow-hidden rounded-xl">
               <SafeImage
                 src={activePhoto.imageUrl}
                 alt={activePhoto.title}
-                className="max-h-[68vh] w-auto object-contain"
+                className="max-h-full max-w-full object-contain rounded-xl"
                 fallbackTitle={activePhoto.title}
               />
             </div>
-            {filtered.length > 1 && (
-              <button
-                type="button"
-                aria-label="Next photo"
-                onClick={() => setActiveIndex((activeIndex + 1) % filtered.length)}
-                className="hidden sm:flex w-11 h-11 shrink-0 items-center justify-center border border-[#3E3A33] hover:border-[#C9A45C] cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            )}
           </div>
 
-          <div className="max-w-3xl mx-auto text-center">
-            <h2 className="font-display text-2xl font-semibold">{activePhoto.title}</h2>
-            <p className="text-sm text-[#D6D2C8] mt-2 leading-relaxed">
-              {activePhoto.caption}
-            </p>
-            <p className="text-xs text-[#9E998E] mt-2">
-              {activePhoto.category} · {activePhoto.location} · {activePhoto.year}
-              {activePhoto.credit ? ` · ${activePhoto.credit}` : ''}
-            </p>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+            <div className="md:col-span-8">
+              <p data-lb-text className="font-mono text-[10px] uppercase tracking-[0.18em] text-gold">
+                {activePhoto.category} · {activePhoto.location} · {activePhoto.year}
+              </p>
+              <h2 data-lb-text className="mt-2 font-display text-3xl lg:text-4xl font-bold tracking-tight">
+                {activePhoto.title}
+              </h2>
+              <p data-lb-text className="mt-2 text-cream/60 max-w-2xl leading-relaxed">
+                {activePhoto.caption}
+              </p>
+            </div>
+            {filtered.length > 1 && (
+              <div className="md:col-span-4 flex md:justify-end gap-3">
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  onClick={() => step(-1)}
+                  className="w-14 h-14 rounded-full border border-cream/20 flex items-center justify-center hover:bg-cream hover:text-ink transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  onClick={() => step(1)}
+                  className="w-14 h-14 rounded-full bg-gold text-ink flex items-center justify-center hover:bg-cream transition-colors cursor-pointer"
+                >
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

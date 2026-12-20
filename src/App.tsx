@@ -1,35 +1,65 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AuthProvider } from './components/AuthProvider';
 import { BookEventView } from './components/BookEventView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
+import { Cursor } from './components/fx/Cursor';
+import { Preloader } from './components/fx/Preloader';
 import { GalleryView } from './components/GalleryView';
 import { HomeView } from './components/HomeView';
 import { LegacyView } from './components/LegacyView';
 import { MemberDirectoryView } from './components/MemberDirectoryView';
 import { SongCatalogView } from './components/SongCatalogView';
-import { StudioView } from './components/StudioView';
-import { TopBar, type PublicTab } from './components/TopBar';
-import { INITIAL_GALLERY, INITIAL_MEMBERS, INITIAL_SONGS } from './data/troupeSeed';
+import { NAV_ITEMS, TopBar, type PublicTab } from './components/TopBar';
+import { INITIAL_GALLERY, INITIAL_MEMBERS, INITIAL_SONGS, TROUPE_INFO } from './data/troupeSeed';
 import {
-  fetchPublicGallery,
-  fetchPublicMembers,
-  fetchPublicSongs,
-} from './lib/troupeService';
-import type {
-  GalleryPhotoRecord,
-  MemberRecord,
-  SongRecord,
-} from './types/troupe';
+  gsap,
+  prefersReducedMotion,
+  scrollToTop,
+  ScrollTrigger,
+  startSmoothScroll,
+} from './lib/motion';
+import { fetchPublicGallery, fetchPublicMembers, fetchPublicSongs } from './lib/troupeService';
+import type { GalleryPhotoRecord, MemberRecord, SongRecord } from './types/troupe';
+
+// The admin studio pulls in heavy form panels; load it only when opened.
+const StudioView = lazy(() =>
+  import('./components/StudioView').then((m) => ({ default: m.StudioView })),
+);
+
+const TABS: PublicTab[] = ['home', 'legacy', 'songs', 'gallery', 'members', 'book', 'studio'];
+
+const PAGE_TITLES: Record<PublicTab, string> = {
+  home: 'Cochin Navadharsan — Ganamela, Orchestra & Fusion Band, Kochi',
+  legacy: 'Our Legacy — Cochin Navadharsan',
+  songs: 'Song Catalog — Cochin Navadharsan',
+  gallery: 'Gallery — Cochin Navadharsan',
+  members: 'Artists — Cochin Navadharsan',
+  book: 'Book the Troupe — Cochin Navadharsan',
+  studio: 'Troupe Studio — Cochin Navadharsan',
+};
+
+function tabFromHash(): PublicTab {
+  const h = window.location.hash.replace(/^#\/?/, '') as PublicTab;
+  return TABS.includes(h) ? h : 'home';
+}
+
+function labelFor(tab: PublicTab) {
+  return NAV_ITEMS.find((n) => n.id === tab)?.label ?? (tab === 'studio' ? 'Studio' : 'Home');
+}
 
 function AppContent() {
-  const [activeTab, setActiveTab] = useState<PublicTab>('home');
+  const [activeTab, setActiveTab] = useState<PublicTab>(tabFromHash);
   const [songs, setSongs] = useState<SongRecord[]>(INITIAL_SONGS);
   const [gallery, setGallery] = useState<GalleryPhotoRecord[]>(INITIAL_GALLERY);
   const [members, setMembers] = useState<MemberRecord[]>(INITIAL_MEMBERS);
   const [cloudHasSongs, setCloudHasSongs] = useState(false);
   const [loadingPublic, setLoadingPublic] = useState(false);
   const [bookingPrefill, setBookingPrefill] = useState<string>('');
+  const [introDone, setIntroDone] = useState(false);
+  const [curtainLabel, setCurtainLabel] = useState('');
+  const curtainRef = useRef<HTMLDivElement>(null);
+  const transitioning = useRef(false);
 
   const loadPublicShowcase = useCallback(async () => {
     setLoadingPublic(true);
@@ -59,67 +89,151 @@ function AppContent() {
     void loadPublicShowcase();
   }, [loadPublicShowcase]);
 
+  useEffect(() => startSmoothScroll(), []);
+
+  // Late layout shifts (web fonts swapping in, cloud data arriving, images
+  // decoding) move every trigger point. Re-measure whenever the page height
+  // settles at a new value.
+  useEffect(() => {
+    let timer = 0;
+    let lastHeight = 0;
+    const ro = new ResizeObserver(() => {
+      const h = document.body.scrollHeight;
+      if (Math.abs(h - lastHeight) < 2) return;
+      lastHeight = h;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => ScrollTrigger.refresh(), 180);
+    });
+    ro.observe(document.body);
+    void document.fonts?.ready.then(() => ScrollTrigger.refresh());
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.title = PAGE_TITLES[activeTab];
+  }, [activeTab]);
+
+  // After every page swap, let ScrollTrigger re-measure the new layout.
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(id);
+  }, [activeTab, songs, gallery, members]);
+
+  /** Curtain-wipe page transition between tabs. */
+  const navigate = useCallback(
+    (tab: PublicTab, opts: { push?: boolean } = {}) => {
+      const { push = true } = opts;
+      if (push && window.location.hash !== `#/${tab}`) {
+        window.history.pushState(null, '', tab === 'home' ? '#/' : `#/${tab}`);
+      }
+      const curtain = curtainRef.current;
+      if (tab === activeTab) {
+        scrollToTop();
+        return;
+      }
+      if (!curtain || prefersReducedMotion() || transitioning.current) {
+        setActiveTab(tab);
+        scrollToTop(true);
+        return;
+      }
+      transitioning.current = true;
+      setCurtainLabel(labelFor(tab));
+      gsap
+        .timeline({
+          onComplete: () => {
+            transitioning.current = false;
+          },
+        })
+        .set(curtain, { display: 'flex' })
+        .fromTo(
+          curtain.children,
+          { yPercent: 100 },
+          { yPercent: 0, duration: 0.7, stagger: 0.06, ease: 'expo.inOut' },
+        )
+        .fromTo('[data-curtain-label]', { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: 'expo.out' }, '-=0.3')
+        .add(() => {
+          setActiveTab(tab);
+          scrollToTop(true);
+        })
+        .to('[data-curtain-label]', { yPercent: -100, duration: 0.45, ease: 'expo.in' }, '+=0.15')
+        .to(curtain.children, { yPercent: -100, duration: 0.8, stagger: -0.06, ease: 'expo.inOut' }, '-=0.1')
+        .set(curtain, { display: 'none' });
+    },
+    [activeTab],
+  );
+
+  useEffect(() => {
+    const onPop = () => navigate(tabFromHash(), { push: false });
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [navigate]);
+
   const handleRequestSong = (songTitle: string) => {
     setBookingPrefill(`Requested song from catalog: "${songTitle}"`);
-    setActiveTab('book');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigate('book');
   };
 
-  const handleRequestBooking = () => {
-    setActiveTab('book');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const handleRequestBooking = () => navigate('book');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#141311]">
-      <TopBar activeTab={activeTab} onNavigate={setActiveTab} />
+    <div className="grain min-h-screen flex flex-col bg-ink text-cream">
+      <Preloader heroSrc={TROUPE_INFO.heroImage} onDone={() => setIntroDone(true)} />
+      <Cursor />
+      <TopBar activeTab={activeTab} onNavigate={navigate} />
+
+      {/* Page-transition curtain */}
+      <div ref={curtainRef} className="fixed inset-0 z-[110] hidden pointer-events-none" aria-hidden="true">
+        <div className="absolute inset-0 bg-gold" />
+        <div className="absolute inset-0 bg-ink-2 flex items-center justify-center">
+          <div className="overflow-hidden">
+            <p data-curtain-label className="font-display font-extrabold tracking-tight text-cream text-[clamp(3rem,10vw,9rem)] leading-none">
+              {curtainLabel}
+              <span className="text-gold">.</span>
+            </p>
+          </div>
+        </div>
+      </div>
 
       <main className="flex-1">
         {activeTab === 'home' && (
           <HomeView
             songs={songs}
             gallery={gallery}
-            onNavigate={setActiveTab}
+            introDone={introDone}
+            onNavigate={navigate}
             onRequestBooking={handleRequestBooking}
           />
         )}
         {activeTab === 'legacy' && (
-          <LegacyView
-            onNavigate={setActiveTab}
-            onRequestBooking={handleRequestBooking}
-          />
+          <LegacyView onNavigate={navigate} onRequestBooking={handleRequestBooking} />
         )}
         {activeTab === 'songs' && (
-          <SongCatalogView
-            songs={songs}
-            loading={loadingPublic}
-            onRequestSongForEvent={handleRequestSong}
-          />
+          <SongCatalogView songs={songs} loading={loadingPublic} onRequestSongForEvent={handleRequestSong} />
         )}
-        {activeTab === 'gallery' && (
-          <GalleryView photos={gallery} loading={loadingPublic} />
-        )}
-        {activeTab === 'members' && (
-          <MemberDirectoryView members={members} loading={loadingPublic} />
-        )}
+        {activeTab === 'gallery' && <GalleryView photos={gallery} loading={loadingPublic} />}
+        {activeTab === 'members' && <MemberDirectoryView members={members} loading={loadingPublic} />}
         {activeTab === 'book' && (
-          <BookEventView
-            prefillNotes={bookingPrefill}
-            onClearPrefill={() => setBookingPrefill('')}
-          />
+          <BookEventView prefillNotes={bookingPrefill} onClearPrefill={() => setBookingPrefill('')} />
         )}
         {activeTab === 'studio' && (
-          <StudioView
-            songs={songs}
-            gallery={gallery}
-            members={members}
-            cloudHasSongs={cloudHasSongs}
-            onRefreshPublic={loadPublicShowcase}
-          />
+          <div className="studio-surface pt-[72px] min-h-screen">
+            <Suspense fallback={<div className="min-h-[60vh]" />}>
+              <StudioView
+                songs={songs}
+                gallery={gallery}
+                members={members}
+                cloudHasSongs={cloudHasSongs}
+                onRefreshPublic={loadPublicShowcase}
+              />
+            </Suspense>
+          </div>
         )}
       </main>
 
-      <Footer onNavigate={setActiveTab} />
+      <Footer onNavigate={navigate} />
     </div>
   );
 }

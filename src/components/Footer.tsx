@@ -1,139 +1,151 @@
-import { ExternalLink, Mail, Phone } from 'lucide-react';
+import { ArrowUp, ArrowUpRight } from 'lucide-react';
+import { useRef } from 'react';
 import { TROUPE_INFO } from '../data/troupeSeed';
-import { SafeImage } from './SafeImage';
+import { gsap, prefersReducedMotion, scrollToTop, useGSAP } from '../lib/motion';
+import { Magnetic } from './fx/Magnetic';
 import type { PublicTab } from './TopBar';
 
+const LINKS: { id: PublicTab; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'legacy', label: 'Legacy & story' },
+  { id: 'songs', label: 'Song catalog' },
+  { id: 'gallery', label: 'Gallery' },
+  { id: 'members', label: 'Artists' },
+  { id: 'book', label: 'Book the troupe' },
+  { id: 'studio', label: 'Troupe Studio' },
+];
+
+const WORD = 'NAVADHARSAN';
+const STOPS = [
+  [255, 210, 122],
+  [240, 180, 67],
+  [255, 91, 35],
+  [232, 57, 124],
+];
+
+/** Colour for letter i of n along the brand gradient (each letter animates on its own). */
+function gradientAt(i: number, n: number) {
+  const t = (i / (n - 1)) * (STOPS.length - 1);
+  const k = Math.min(STOPS.length - 2, Math.floor(t));
+  const f = t - k;
+  const c = STOPS[k].map((v, j) => Math.round(v + (STOPS[k + 1][j] - v) * f));
+  return `rgb(${c.join(',')})`;
+}
+
 export function Footer({ onNavigate }: { onNavigate: (tab: PublicTab) => void }) {
+  const root = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.from('[data-ft-char]', {
+        yPercent: 100,
+        duration: 1.3,
+        stagger: 0.04,
+        ease: 'expo.out',
+        scrollTrigger: { trigger: '[data-ft-word]', start: 'top 98%', once: true },
+      });
+      gsap.from('[data-ft-col]', {
+        y: 40,
+        autoAlpha: 0,
+        stagger: 0.08,
+        scrollTrigger: { trigger: root.current, start: 'top 85%', once: true },
+      });
+    },
+    { scope: root },
+  );
+
   return (
-    <footer className="bg-[#141311] text-[#FAF9F6] border-t border-[#2A2824]">
-      <div className="max-w-[1200px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
-        <div className="md:col-span-5">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 overflow-hidden border border-[#2A2824] shrink-0">
-              <SafeImage
-                src={TROUPE_INFO.brandEmblem}
-                alt="Cochin Navadarshan emblem"
-                className="w-full h-full object-cover"
-                fallbackTitle="CN"
-              />
-            </div>
-            <p className="font-display text-2xl font-semibold tracking-tight">
-              {TROUPE_INFO.name}
-            </p>
+    <footer ref={root} className="relative bg-ink-2 text-cream overflow-hidden border-t border-cream/10">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 pt-20 lg:pt-28 grid grid-cols-1 md:grid-cols-12 gap-12">
+        <div data-ft-col className="md:col-span-5">
+          <p className="font-serif italic text-[clamp(1.8rem,3vw,2.6rem)] leading-tight text-cream/90 max-w-md">
+            Live ganamela, orchestra &amp; fusion from Kochi — since {TROUPE_INFO.established}.
+          </p>
+          <a
+            href={`mailto:${TROUPE_INFO.email}`}
+            className="mt-8 inline-flex items-center gap-2 font-display text-lg font-semibold text-gold link-draw"
+          >
+            {TROUPE_INFO.email}
+          </a>
+          <div className="mt-3 font-mono text-xs text-mute tabular-nums space-x-3">
+            {TROUPE_INFO.phones.map((p) => (
+              <a key={p} href={`tel:${p.replace(/\s/g, '')}`} className="hover:text-cream transition-colors">
+                {p}
+              </a>
+            ))}
           </div>
-          <p className="text-sm text-[#C8C3B8] mt-3 leading-relaxed max-w-sm">
-            Orchestra, Ganamela Troupe &amp; Fusion Band based in Kochi, Kerala since{' '}
-            {TROUPE_INFO.established}. Known locally as {TROUPE_INFO.altSpelling}, led by{' '}
-            {TROUPE_INFO.leader}.
-          </p>
-          <p className="font-mono text-xs text-[#C9A45C] mt-5">
-            {TROUPE_INFO.domain}
-          </p>
         </div>
 
-        <div className="md:col-span-3">
-          <p className="text-xs font-semibold tracking-wide text-[#C9A45C] mb-4">
-            Explore
-          </p>
-          <ul className="space-y-2.5 text-sm text-[#D6D2C8]">
-            {(['home', 'legacy', 'songs', 'gallery', 'members', 'book', 'studio'] as PublicTab[]).map(
-              (tab) => (
-                <li key={tab}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onNavigate(tab);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="hover:text-white transition-colors capitalize cursor-pointer"
-                  >
-                    {tab === 'home'
-                      ? 'Home'
-                      : tab === 'book'
-                        ? 'Book the Troupe'
-                        : tab === 'studio'
-                          ? 'Troupe Studio'
-                          : tab === 'songs'
-                            ? 'Song Catalog'
-                            : tab === 'gallery'
-                              ? 'Photo Gallery'
-                              : tab === 'members'
-                                ? 'Member Directory'
-                                : 'Legacy & Story'}
-                  </button>
-                </li>
-              ),
-            )}
+        <div data-ft-col className="md:col-span-3">
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-mute mb-5">Explore</p>
+          <ul className="space-y-2.5">
+            {LINKS.map((l) => (
+              <li key={l.id}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(l.id)}
+                  className="text-cream/80 hover:text-gold transition-colors cursor-pointer link-draw"
+                >
+                  {l.label}
+                </button>
+              </li>
+            ))}
           </ul>
         </div>
 
-        <div className="md:col-span-4 space-y-4">
-          <p className="text-xs font-semibold tracking-wide text-[#C9A45C]">
-            Kochi Offices &amp; Booking Desk
-          </p>
-          <div className="space-y-3 text-sm text-[#D6D2C8]">
-            {TROUPE_INFO.addresses.map((addr) => (
-              <div key={addr.label}>
-                <p className="font-medium text-white">{addr.label}</p>
-                <p className="text-xs text-[#B5B0A4] leading-relaxed">
-                  {addr.line1}, {addr.line2}
-                </p>
-              </div>
-            ))}
-          </div>
-          <div className="pt-2 space-y-1.5 text-xs text-[#D6D2C8]">
-            <div className="flex items-center gap-2">
-              <Phone className="w-3.5 h-3.5 text-[#C9A45C]" />
-              <span className="font-mono tabular-nums">
-                {TROUPE_INFO.phones.slice(0, 2).join(' · ')}
-              </span>
+        <div data-ft-col className="md:col-span-4 space-y-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-mute">Offices</p>
+          {TROUPE_INFO.addresses.map((addr) => (
+            <div key={addr.label}>
+              <p className="font-semibold text-cream">{addr.label}</p>
+              <p className="text-sm text-mute leading-relaxed mt-1">
+                {addr.line1}
+                <br />
+                {addr.line2}
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Mail className="w-3.5 h-3.5 text-[#C9A45C]" />
+          ))}
+          <div className="flex flex-wrap gap-2 pt-2">
+            {(['youtube', 'instagram', 'facebook'] as const).map((k) => (
               <a
-                href={`mailto:${TROUPE_INFO.email}`}
-                className="hover:text-white transition-colors"
+                key={k}
+                href={TROUPE_INFO.socials[k]}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-cream/15 text-xs capitalize text-cream/80 hover:bg-cream hover:text-ink transition-colors duration-500"
               >
-                {TROUPE_INFO.email}
+                {k} <ArrowUpRight className="w-3 h-3" />
               </a>
-            </div>
-          </div>
-          <div className="flex items-center gap-5 pt-2 text-xs text-[#C9A45C]">
-            <a
-              href={TROUPE_INFO.socials.youtube}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-white transition-colors"
-            >
-              YouTube <ExternalLink className="w-3 h-3" />
-            </a>
-            <a
-              href={TROUPE_INFO.socials.instagram}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-white transition-colors"
-            >
-              Instagram <ExternalLink className="w-3 h-3" />
-            </a>
-            <a
-              href={TROUPE_INFO.socials.facebook}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-white transition-colors"
-            >
-              Facebook <ExternalLink className="w-3 h-3" />
-            </a>
+            ))}
           </div>
         </div>
       </div>
 
-      <div className="border-t border-[#2A2824]">
-        <div className="max-w-[1200px] mx-auto px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#A39E93]">
-          <p>
-            © {new Date().getFullYear()} {TROUPE_INFO.name} ({TROUPE_INFO.altSpelling}), Kochi.
-          </p>
-          <p>Reserved for {TROUPE_INFO.domain}</p>
-        </div>
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 mt-16 flex items-center justify-between gap-4 border-t border-cream/10 pt-6 font-mono text-[11px] text-mute">
+        <p>
+          © {new Date().getFullYear()} {TROUPE_INFO.name} · {TROUPE_INFO.domain}
+        </p>
+        <Magnetic>
+          <button
+            type="button"
+            onClick={() => scrollToTop()}
+            aria-label="Back to top"
+            className="w-11 h-11 rounded-full border border-cream/20 flex items-center justify-center text-cream hover:bg-gold hover:text-ink hover:border-gold transition-colors cursor-pointer"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
+        </Magnetic>
+      </div>
+
+      <div data-ft-word aria-hidden="true" className="relative mt-6 overflow-hidden select-none">
+        <p className="flex justify-center font-display font-extrabold tracking-[-0.06em] leading-[0.78] text-[clamp(3.5rem,15.6vw,16rem)] pb-[0.04em]">
+          {WORD.split('').map((c, i) => (
+            <span key={i} data-ft-char className="inline-block" style={{ color: gradientAt(i, WORD.length) }}>
+              {c}
+            </span>
+          ))}
+        </p>
       </div>
     </footer>
   );

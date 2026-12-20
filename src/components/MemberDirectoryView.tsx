@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, X } from 'lucide-react';
+import { frame } from '../lib/media';
+import { gsap, prefersReducedMotion, setScrollLocked, useGSAP } from '../lib/motion';
 import type { MemberRecord, MemberSection } from '../types/troupe';
+import { PageHero } from './PageHero';
 import { SafeImage } from './SafeImage';
-import { ScrollReveal } from './ScrollReveal';
 
 interface MemberDirectoryViewProps {
   members: MemberRecord[];
@@ -30,172 +32,188 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
+function Portrait({ member, className = '' }: { member: MemberRecord; className?: string }) {
+  if (member.photoUrl) {
+    return (
+      <SafeImage
+        src={member.photoUrl}
+        alt={member.name}
+        className={`w-full h-full object-cover ${className}`}
+        fallbackTitle={member.name}
+        fallbackSubtitle={member.section}
+      />
+    );
+  }
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-ink-3 to-ink">
+      <span className="font-display text-6xl font-extrabold text-gold tracking-tight">{getInitials(member.name)}</span>
+      <span className="text-xs text-mute mt-2">{member.section}</span>
+    </div>
+  );
+}
+
 export function MemberDirectoryView({ members, loading }: MemberDirectoryViewProps) {
   const [section, setSection] = useState<'All' | MemberSection>('All');
   const [selected, setSelected] = useState<MemberRecord | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
 
   const filtered = useMemo(() => {
-    const base =
-      section === 'All' ? members : members.filter((m) => m.section === section);
+    const base = section === 'All' ? members : members.filter((m) => m.section === section);
     return [...base].sort((a, b) => Number(b.isLead) - Number(a.isLead));
   }, [members, section]);
 
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.utils.toArray<HTMLElement>('[data-card]').forEach((card, i) => {
+        gsap.from(card, {
+          y: 80,
+          autoAlpha: 0,
+          rotate: i % 2 ? 2 : -2,
+          duration: 1.3,
+          delay: (i % 3) * 0.08,
+          scrollTrigger: { trigger: card, start: 'top 92%', once: true },
+        });
+      });
+    },
+    { scope: grid, dependencies: [filtered], revertOnUpdate: true },
+  );
+
+  useEffect(() => {
+    setScrollLocked(!!selected);
+    if (selected && drawer.current && !prefersReducedMotion()) {
+      gsap.fromTo(drawer.current, { xPercent: 100 }, { xPercent: 0, duration: 0.9, ease: 'expo.out' });
+      gsap.fromTo('[data-dr-item]', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.06, delay: 0.25, duration: 0.9 });
+    }
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelected(null);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      setScrollLocked(false);
+    };
+  }, [selected]);
+
   return (
-    <div className="max-w-[1200px] mx-auto px-6 py-14 lg:py-20">
-      <ScrollReveal className="max-w-2xl">
-        <p className="text-xs font-semibold tracking-wide text-[#A67C2E] mb-3">
-          Member Directory
-        </p>
-        <h1 className="font-display text-4xl lg:text-5xl font-semibold tracking-tight text-balance text-[#141311]">
-          Leadership, vocalists, and ensemble sections
-        </h1>
-        <p className="text-base text-[#525049] leading-relaxed mt-4">
-          Meet the musicians, playback collaborators, dance crew, and stage artists
-          captured live on the Cochin Navadarshan stage.
-        </p>
-      </ScrollReveal>
+    <div className="bg-ink">
+      <PageHero
+        eyebrow="Artists & ensemble"
+        title="The voices behind the night."
+        malayalam="കലാകാരന്മാർ"
+        image={frame('Q0p_9o3xdpk')}
+        intro="Leadership, resident musicians, playback collaborators, the dance crew and stage artists — captured live on the Cochin Navadarshan stage."
+      />
 
-      <div className="mt-10 pb-6 border-b border-[#E5E1D8] flex flex-wrap items-center gap-2">
-        {SECTIONS.map((sec) => (
-          <button
-            key={sec}
-            type="button"
-            onClick={() => setSection(sec)}
-            className={`px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              section === sec
-                ? 'bg-[#141311] text-[#FAF9F6]'
-                : 'bg-[#F3F1EC] text-[#525049] hover:text-[#141311]'
-            }`}
-          >
-            {sec}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-64 bg-[#F3F1EC] animate-pulse" />
+      <section className="max-w-[1440px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-8 border-b border-cream/10" role="group" aria-label="Filter by section">
+          {SECTIONS.map((sec) => (
+            <button key={sec} type="button" aria-pressed={section === sec} onClick={() => setSection(sec)} className="chip">
+              {sec}
+            </button>
           ))}
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-10">
-          {filtered.map((member, idx) => (
-            <ScrollReveal key={member.id} delay={(idx % 3) * 70}>
+
+        {loading && members.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-10">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="aspect-[3/4] rounded-2xl bg-cream/5 animate-pulse" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <p className="py-24 text-center font-display text-2xl text-mute">No artists listed in this section yet.</p>
+        ) : (
+          <div ref={grid} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
+            {filtered.map((member, idx) => {
+              const feature = idx === 0 && member.isLead && section === 'All';
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  data-card
+                  data-cursor="Profile"
+                  onClick={() => setSelected(member)}
+                  className={`group relative overflow-hidden rounded-2xl bg-ink-2 text-left cursor-pointer ${
+                    feature ? 'sm:col-span-2 aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto' : 'aspect-[3/4]'
+                  }`}
+                >
+                  <div className="absolute inset-0 transition-transform duration-[1.4s] ease-[var(--ease-out-expo)] group-hover:scale-[1.07]">
+                    <Portrait member={member} className="object-top grayscale-[60%] group-hover:grayscale-0 transition-[filter] duration-700" />
+                  </div>
+                  <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
+                  <span className="absolute top-5 right-5 w-11 h-11 rounded-full bg-cream/10 backdrop-blur flex items-center justify-center text-cream opacity-0 -translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-500">
+                    <ArrowUpRight className="w-4 h-4" />
+                  </span>
+                  <span className="absolute inset-x-0 bottom-0 p-6 lg:p-7">
+                    <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-gold">
+                      {member.section} · {member.yearsActive}
+                    </span>
+                    <span
+                      className={`block mt-2 font-display font-bold tracking-tight leading-[1] text-cream ${
+                        feature ? 'text-[clamp(2rem,4vw,3.6rem)]' : 'text-2xl lg:text-[1.75rem]'
+                      }`}
+                    >
+                      {member.name}
+                    </span>
+                    <span className="block mt-2 text-sm text-cream/65">{member.role}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {selected && (
+        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={selected.name}>
+          <button
+            type="button"
+            aria-label="Close profile"
+            onClick={() => setSelected(null)}
+            className="absolute inset-0 bg-ink/70 backdrop-blur-sm cursor-pointer"
+          />
+          <div
+            ref={drawer}
+            data-lenis-prevent
+            className="absolute right-0 top-0 h-full w-full sm:w-[min(560px,92vw)] bg-ink-2 border-l border-cream/10 overflow-y-auto"
+          >
+            <div className="relative aspect-[4/3]">
+              <Portrait member={selected} className="object-top" />
+              <span className="absolute inset-0 bg-gradient-to-t from-ink-2 to-transparent" />
               <button
                 type="button"
-                onClick={() => setSelected(member)}
-                className="group w-full h-full text-left bg-white border border-[#E5E1D8] hover:border-[#A67C2E] transition-colors flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A67C2E]"
+                aria-label="Close profile"
+                onClick={() => setSelected(null)}
+                className="absolute top-5 right-5 w-12 h-12 rounded-full bg-ink/60 backdrop-blur border border-cream/20 flex items-center justify-center text-cream hover:bg-cream hover:text-ink transition-colors cursor-pointer"
               >
-                <div className="aspect-[16/10] w-full overflow-hidden bg-[#181613] border-b border-[#E5E1D8]">
-                  {member.photoUrl ? (
-                    <SafeImage
-                      src={member.photoUrl}
-                      alt={member.name}
-                      className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-                      fallbackTitle={member.name}
-                      fallbackSubtitle={member.section}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#23201B] via-[#191714] to-[#11100E] text-[#FAF9F6] p-6">
-                      <span className="font-display text-4xl font-semibold text-[#C9A45C] tracking-tight">
-                        {getInitials(member.name)}
-                      </span>
-                      <span className="text-xs text-[#C8C3B8] mt-2">{member.section}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-6 flex-1 flex flex-col justify-between">
-                  <div>
-                    <p className="text-xs text-[#A67C2E] font-medium">
-                      {member.section} · {member.yearsActive}
-                    </p>
-                    <h2 className="font-display text-2xl font-semibold text-[#141311] mt-1.5 group-hover:text-[#A67C2E] transition-colors">
-                      {member.name}
-                    </h2>
-                    <p className="text-sm text-[#525049] mt-1">{member.role}</p>
-                  </div>
-                  <p className="text-xs text-[#726E65] mt-5 pt-4 border-t border-[#EFECE5]">
-                    {member.instruments}
-                  </p>
-                </div>
+                <X className="w-5 h-5" />
               </button>
-            </ScrollReveal>
-          ))}
-        </div>
-      )}
-
-      {/* Member Detail Modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0D0C0A]/75 flex items-center justify-center p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-label={selected.name}
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="bg-[#FAF9F6] border border-[#E5E1D8] max-w-2xl w-full overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-12">
-              <div className="sm:col-span-5 bg-[#181613] min-h-[240px]">
-                {selected.photoUrl ? (
-                  <SafeImage
-                    src={selected.photoUrl}
-                    alt={selected.name}
-                    className="w-full h-full object-cover object-top"
-                    fallbackTitle={selected.name}
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-[#FAF9F6] p-6">
-                    <span className="font-display text-5xl font-semibold text-[#C9A45C]">
-                      {getInitials(selected.name)}
-                    </span>
-                    <span className="text-xs text-[#C8C3B8] mt-2">{selected.section}</span>
+            </div>
+            <div className="p-7 sm:p-10 -mt-16 relative">
+              <p data-dr-item className="font-mono text-[10px] uppercase tracking-[0.18em] text-gold">
+                {selected.section} · {selected.yearsActive}
+              </p>
+              <h2 data-dr-item className="mt-3 font-display text-4xl font-extrabold tracking-tight text-cream leading-[1]">
+                {selected.name}
+              </h2>
+              <p data-dr-item className="mt-3 font-serif italic text-xl text-cream/80">
+                {selected.role}
+              </p>
+              <p data-dr-item className="mt-8 text-cream/70 leading-relaxed">
+                {selected.bio}
+              </p>
+              <dl data-dr-item className="mt-8 border-t border-cream/10 divide-y divide-cream/10 text-sm">
+                <div className="py-4 grid grid-cols-3 gap-4">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-mute pt-0.5">Instruments</dt>
+                  <dd className="col-span-2 text-cream">{selected.instruments}</dd>
+                </div>
+                {selected.notableShow && (
+                  <div className="py-4 grid grid-cols-3 gap-4">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-mute pt-0.5">Highlights</dt>
+                    <dd className="col-span-2 text-cream">{selected.notableShow}</dd>
                   </div>
                 )}
-              </div>
-
-              <div className="sm:col-span-7 p-7 relative">
-                <button
-                  type="button"
-                  aria-label="Close profile"
-                  onClick={() => setSelected(null)}
-                  className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center border border-[#E5E1D8] text-[#141311] hover:border-[#141311] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-                <p className="text-xs font-medium text-[#A67C2E]">
-                  {selected.section} · {selected.yearsActive}
-                </p>
-                <h2 className="font-display text-2xl font-semibold text-[#141311] mt-1 pr-8">
-                  {selected.name}
-                </h2>
-                <p className="text-sm font-medium text-[#525049] mt-1">
-                  {selected.role}
-                </p>
-                <p className="text-sm text-[#525049] leading-relaxed mt-5">
-                  {selected.bio}
-                </p>
-                <div className="mt-5 pt-4 border-t border-[#E5E1D8] space-y-2 text-xs">
-                  <div>
-                    <span className="text-[#726E65]">Instruments: </span>
-                    <span className="text-[#141311] font-medium">
-                      {selected.instruments}
-                    </span>
-                  </div>
-                  {selected.notableShow && (
-                    <div>
-                      <span className="text-[#726E65]">Highlights: </span>
-                      <span className="text-[#141311] font-medium">
-                        {selected.notableShow}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
+              </dl>
             </div>
           </div>
         </div>
